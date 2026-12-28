@@ -615,7 +615,7 @@
         : `<div class="fieldhint">${esc(t('games_none'))}</div>`;
       $('gameList').querySelectorAll('input[type=checkbox]').forEach(cb => cb.onchange = () => toggleWhitelist('processes', cb.dataset.exe, cb.checked));
     } else {
-      $('gameList').innerHTML = `<div class="fieldhint">${esc(t('scan_hint'))}</div>`;
+      $('gameList').innerHTML = '';
     }
   }
 
@@ -716,7 +716,7 @@
   document.querySelectorAll('#theme button').forEach(b => b.onclick = () => { cfg.theme = b.dataset.v; saveCfg(); });
   document.onkeydown = e => { /* reserved */ };
   $('min').onclick = () => win.minimize();
-  $('max').onclick = () => { try { win.toggleMaximize(); } catch (_) {} };
+  $('max').onclick = () => { win.toggleMaximize().catch(e => fail(e)); };
   $('close').onclick = () => win.close();
 
   window.__TAURI__.event.listen('status', e => renderStatus(e.payload)); // from the tray menu / guard

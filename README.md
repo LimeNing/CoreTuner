@@ -42,15 +42,19 @@ right now, and keeps the setting in place.
 
 ## Screenshots
 
-| Dark | Light, Windows parking active |
+| Dashboard (dark) | Dashboard (light) |
 |---|---|
-| <img src="docs/images/main-dark.png" alt="Main window, dark theme"> | <img src="docs/images/main-light.png" alt="Main window, light theme"> |
+| <img src="docs/images/main-dark.png" alt="Dashboard, dark theme"> | <img src="docs/images/main-light.png" alt="Dashboard, light theme"> |
+
+| Core binding | Process whitelist |
+|---|---|
+| <img src="docs/images/bind.png" alt="Core binding page"> | <img src="docs/images/whitelist.png" alt="Process whitelist page"> |
 
 | Settings | Tray menu |
 |---|---|
 | <img src="docs/images/settings.png" alt="Settings panel"> | <img src="docs/images/tray-menu.png" alt="Themed tray menu"> |
 
-The screenshots show the real interface rendered with sample data.
+Screenshots were captured from the real Coreflow app on the author's machine (the tray menu image is from the upstream project).
 
 ## How it works
 
