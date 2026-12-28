@@ -11,7 +11,7 @@ A tiny, fast Windows tray app that keeps every core awake — with a clean, mode
 ![Built with](https://img.shields.io/badge/built%20with-Tauri%202%20%2B%20Rust-22c7d6)
 ![License](https://img.shields.io/badge/license-MIT-67e8f9)
 
-<img src="docs/images/hero.png" alt="Coreflow in dark and light mode, with the settings panel" width="100%">
+<img src="docs/images/hero.png" alt="Coreflow dashboard — actual app screenshot" width="100%">
 
 </div>
 
