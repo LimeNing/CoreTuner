@@ -54,7 +54,7 @@ right now, and keeps the setting in place.
 |---|---|
 | <img src="docs/images/settings.png" alt="Settings panel"> | <img src="docs/images/tray-menu.png" alt="Themed tray menu"> |
 
-Screenshots were captured from the real Coreflow app on the author's machine (the tray menu image is from the upstream project).
+Screenshots were captured from the real Coreflow app on the author's machine.
 
 ## How it works
 
