@@ -72,7 +72,7 @@ Live core data comes from the Windows performance counters (`Processor Informati
 
 ## Install
 
-Download `Coreflow_0.1.0_x64-setup.exe` from the [latest release](https://github.com/VuloB1/coreflow/releases/latest).
+Download `Coreflow-v0.1.0-win64.zip` from the [latest release](https://github.com/LimeNing/Coreflow/releases/latest).
 The installer is unsigned, so Windows SmartScreen may warn you the first time you run it.
 
 ### Build from source
@@ -81,7 +81,7 @@ The installer is unsigned, so Windows SmartScreen may warn you the first time yo
 WebView2 runtime (already part of Windows 11).
 
 ```bash
-git clone https://github.com/VuloB1/coreflow
+git clone https://github.com/LimeNing/Coreflow
 cd coreflow
 cargo run --release
 ```
@@ -146,3 +146,10 @@ its settings. If anything looks off, press the switch again, run `coreflow --off
 ## License
 
 [MIT](LICENSE)
+
+## Attribution
+
+Coreflow is based on [VuloB1/coreflow](https://github.com/VuloB1/coreflow) by VuloB1, used under the MIT License.
+Original copyright © 2026 VuloB1; this derivative adds topology-aware CPU Set scheduling, process whitelists,
+auto-policy comparison, an Apple-style UI refresh and a single-instance lock. All original copyright and
+permission notices are retained in [LICENSE](LICENSE).
