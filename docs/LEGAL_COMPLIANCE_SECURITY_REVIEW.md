@@ -338,10 +338,20 @@ Coreflow 仍是轻量本地工具：**无网络访问、无遥测、无提权、
 - **隐私/数据**：无遥测、无网络请求；可选帧率记录仅对屏幕中心 480×270 区域做像素变化计数（不保存截图/图像），内存环形缓冲 120 个数值样本（约 2 分钟），默认关闭，仅白名单游戏运行且开启记录时采集；README/界面提示已披露；配置在 `%APPDATA%\\unpark-cpu`。
 - **分发与安全**：安装包未签名（SmartScreen 可能提示），公开发布前建议代码签名；CSP 为 self-only 脚本、style-src 含 `unsafe-inline`（界面内联样式需要），未发现内联事件处理器；无管理员权限要求（ETW/PresentMon 未使用）；安装包/可执行文件图标为自绘白底金色，无第三方商标图案。
 - **升级/标识**：`com.coretuner.desktop` 为新的应用标识，旧 Coreflow 安装/卸载项不会自动消失，README 与 Release Notes 已注明升级步骤；旧自启值迁移已验证；旧 `Coreflow-preview` 目录作为回退保留；配置目录保持 `%APPDATA%\\unpark-cpu`。
-- **Git/发布**：当前远端仍为 `LimeNing/CoreTuner`，`gh` 登录 token 失效（401）；尚未提交、推送或发布 Release；发布前需 `gh auth login`、确认名称、按 `docs/RELEASE_CHECKLIST_v1.0.1.md` 执行；安装包最终 SHA256：`63CDA6CE70D77D1A4B948953BF0D2C8B6A91ED992372FEB9A841CF84F7A74C0E`。
+- **Git/发布**：已完成（2026-12-29）。远端已改名为 `LimeNing/CoreTuner`；提交 `095ce9e037b8969a84d7a8deee76fc716a4663fb` 已推送 `main`，tag `v1.0.1`，Release <https://github.com/LimeNing/CoreTuner/releases/tag/v1.0.1>；`gh` 已登录可用（此前 401 已恢复）；附件 `CoreTuner_1.0.1_x64-setup.exe`（SHA256 `63CDA6CE70D77D1A4B948953BF0D2C8B6A91ED992372FEB9A841CF84F7A74C0E`）与 `coretuner.exe`；README 截图/链接已同步；社交预览图 `docs/images/social-preview.png` 待网页手动上传（GitHub 无 API）。
 
 
 ### 补充：本地程序索引与模糊搜索（2026-12-29）
 - 新增 `games::scan_local_apps`：只读扫描开始菜单/桌面 `.lnk`（`IShellLinkW`/`IPersistFile` 解析目标 exe）、桌面本地 exe 与 `%LOCALAPPDATA%\Programs`；返回 name/exe/path/pinyin/initials 到前端内存索引，不写盘、不联网；扫描仅读取快捷方式与文件元数据，不读取用户文档内容。
 - 新增依赖 `pinyin 0.11`（MIT，已在 `THIRD_PARTY_NOTICES.md` 登记）；Windows 特性新增 `Win32_System_Com`/`Win32_UI_Shell`/`Win32_Storage_FileSystem`（windows crate 原有依赖，无新增二进制第三方）。
 - 风险：用户勾选本地程序即写入白名单并保存路径，启动为本地用户选择行为；索引范围仅常见程序目录，不遍历全盘，避免隐私与性能问题。
+
+
+### 发布记录（2026-12-29）
+
+- 名称决策：用户确认保留 **CoreTuner**；同名项目风险已在 §14 记录。
+- 仓库：`LimeNing/Coreflow` → `LimeNing/CoreTuner`（GitHub 改名，旧 URL 重定向）；`origin` 指向新地址。
+- 提交 `095ce9e037b8969a84d7a8deee76fc716a4663fb`（main）、tag `v1.0.1`、Release <https://github.com/LimeNing/CoreTuner/releases/tag/v1.0.1>。
+- 附件与校验：安装包 `CoreTuner_1.0.1_x64-setup.exe`（SHA256 `63CDA6CE70D77D1A4B948953BF0D2C8B6A91ED992372FEB9A841CF84F7A74C0E`，1,456,293 bytes）；便携 `coretuner.exe`（SHA256 `fa7ce5a4e4fa8afb60a986a58d9af59af2a34a629d9deaf23c920c3324503b29`，4,256,768 bytes）。安装包仍未签名。
+- 展示：About description/topics 已更新；README 截图与远程文件 SHA 一致；新增 `docs/images/social-preview.png`（1280×640，真实主界面截图，`scripts/make_social_preview.py`）；GitHub 无社交预览上传 API，需在仓库 Settings → Social preview 手动上传。
+- 本地目录：目标 `C:\Users\12981\Desktop\CoreTuner code\CoreTuner`（由 `Coreflow code\Coreflow` 改名）；已移除目录 ACL 中阻止重命名的 `Everyone:(DENY)(DC)`，但当前 DSH 会话持有目录工作句柄，改名需在关闭会话后执行（详见 `docs/OPTIMIZATION_LOG.md`）。

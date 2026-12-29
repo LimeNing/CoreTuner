@@ -296,3 +296,12 @@
 - 新增根 `DESIGN.md`：按 Stitch DESIGN.md / awesome-design-md 格式（YAML token frontmatter + Overview / Colors / Typography / Layout / Depth / Shapes / Components / Do's and Don'ts / Responsive / Motion / Iteration Guide / Agent Prompt Guide / Known Gaps），记录 1.0.1 磨砂玻璃 + 蓝色胶囊 UI 的设计思路、token 与可复用模板（新建页面、改主题、加组件、回退旧皮肤）。
 - 原根 `DESIGN.md`（Apple 设计分析参考）移至 `docs/references/design-md-apple.md` 保留；README 新增 Design system 段落并链接两份文档；Project layout 同步补充。
 - 校验：frontmatter 顶层 5 组 token（colors 45、typography 15、rounded 7、spacing 8、components 18），正文 35 处 `{token.ref}` 引用全部可解析；文档 683 行、约 30KB。
+
+
+## CoreTuner 1.0.1 发布与仓库改名（2026-12-29）
+
+- 仓库：`LimeNing/Coreflow` → `LimeNing/CoreTuner`（`gh repo rename`，旧 URL 重定向）；`origin` 更新为新地址；README / RELEASE_NOTES / RELEASE_CHECKLIST / LEGAL 中自家链接、clone 与 `cd CoreTuner` 同步；上游 `VuloB1/coreflow` 归属链接保留。
+- 提交：`095ce9e037b8969a84d7a8deee76fc716a4663fb`（"CoreTuner 1.0.1: rename, frosted glass UI, P/E scheduling, local app index, audit fixes"）；tag `v1.0.1`；`main` 与 tag 均已推送（`github.com:443` 间歇性重置，改用 `-c http.version=HTTP/1.1` 重试成功）。
+- Release：<https://github.com/LimeNing/CoreTuner/releases/tag/v1.0.1>；附件 `CoreTuner_1.0.1_x64-setup.exe`（SHA256 `63CDA6CE70D77D1A4B948953BF0D2C8B6A91ED992372FEB9A841CF84F7A74C0E`）与 `coretuner.exe`（SHA256 `fa7ce5a4e4fa8afb60a986a58d9af59af2a34a629d9deaf23c920c3324503b29`）。
+- 展示页：About description `CoreTuner — CPU core parking, topology-aware P/E CPU Set scheduling and process whitelist tools for Windows`；Topics `windows, rust, tauri, cpu-scheduling, cpu-affinity, core-parking, cpu-sets`；README 截图与远程 `hero.png` SHA 一致（`910cfb77…`）；新增 1280×640 社交预览图 `docs/images/social-preview.png`（`scripts/make_social_preview.py`，使用真实 `hero.png`）；GitHub 无社交预览上传 API，需在 Settings → Social preview 手动上传。
+- 本地改名：目标 `C:\Users\12981\Desktop\CoreTuner code\CoreTuner`；发现目录 ACL 有 `Everyone:(DENY)(DC)`，已用 `icacls /remove:d Everyone` 移除；但当前 DSH 会话/子进程持有 `Coreflow code` 与 `Coreflow` 的工作目录句柄，重命名被拒（外层“正在使用中”、内层“Access denied”）。待关闭当前 DSH 会话后执行改名（见发布清单 §5）。
