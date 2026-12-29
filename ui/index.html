@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Coreflow</title>
+<title>CoreTuner</title>
 <script src="i18n.js"></script>
 <link rel="stylesheet" href="apple.css">
 </head>
@@ -12,7 +12,7 @@
     <aside class="side">
       <div class="brand">
         <svg viewBox="0 0 24 24"><polygon points="12,13 18,16 12,19 6,16" fill="#a8842c"/><polygon points="12,10 18,13 12,16 6,13" fill="#f2c94c"/><polygon points="12,7 18,10 12,13 6,10" fill="#f5d76e"/></svg>
-        <b>Coreflow</b><small>v0.1.0</small>
+        <b>CoreTuner</b><small>v1.0.1</small>
       </div>
       <nav class="nav">
         <button class="nav-item on" data-page="dashboard" data-i="nav_dashboard">
@@ -37,7 +37,7 @@
 
     <div class="main">
       <header class="top" data-tauri-drag-region>
-        <span class="title">Coreflow</span>
+        <span class="title">CoreTuner</span>
         <div class="sp" data-tauri-drag-region></div>
         <button class="icon-btn" id="gear" data-i-aria="settings" data-i-title="settings"><svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke-width:1.8"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg></button>
         <button class="icon-btn" id="min" data-i-aria="min" data-i-title="min"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
@@ -94,12 +94,38 @@
               <div class="fieldhint" id="policyNote"></div>
             </section>
 
+            <section class="card span2" id="recordCard">
+              <div class="ch">
+                <span data-i="record_title"></span>
+                <div class="record-toggles">
+                  <label class="rec-tog"><input type="checkbox" id="recFps"><span data-i="record_fps"></span></label>
+                  <label class="rec-tog"><input type="checkbox" id="recSched"><span data-i="record_sched"></span></label>
+                </div>
+              </div>
+              <div class="record-grid">
+                <div class="chart-box">
+                  <div class="chart-head"><b data-i="chart_fps"></b><small id="fpsNow">—</small></div>
+                  <canvas id="fpsChart"></canvas>
+                </div>
+                <div class="chart-box">
+                  <div class="chart-head"><b data-i="chart_sched"></b><small id="schedNow">—</small></div>
+                  <canvas id="schedChart"></canvas>
+                  <div class="chart-legend">
+                    <span><i class="cpu"></i><span data-i="legend_cpu"></span></span>
+                    <span><i class="core"></i><span data-i="legend_game_cores"></span></span>
+                  </div>
+                </div>
+              </div>
+              <div class="fieldhint" data-i="record_hint"></div>
+            </section>
+
             <section class="card span2">
               <div class="ch"><span data-i="monitor_card"></span><small id="avg"></small></div>
               <div class="legend">
                 <span><i class="g"></i><span data-i="legend_game"></span></span>
                 <span><i class="b"></i><span data-i="legend_bg"></span></span>
-                <span><i></i><span data-i="legend_park"></span></span>
+                <span><i class="sys"></i><span data-i="legend_sys"></span></span>
+                <span><i class="p"></i><span data-i="legend_park"></span></span>
               </div>
               <div class="cores" id="grid"></div>
             </section>
@@ -164,6 +190,13 @@
             <button class="btn-accent" id="scanGames"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg><span data-i="scan_games"></span></button>
           </div>
           <div class="modehint" id="wlMsg"></div>
+          <div style="display:flex;gap:10px;align-items:center;margin:0 0 14px">
+            <div style="position:relative;flex:1;min-width:0;display:flex;align-items:center">
+              <svg class="wlsearch-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+              <input type="text" id="wlSearch" data-i-ph="wl_search_ph" spellcheck="false" autocomplete="off" style="width:100%;padding-left:42px">
+            </div>
+            <small class="hint" id="wlSearchInfo"></small>
+          </div>
           <div class="grid">
             <section class="card span2">
               <div class="ch"><span data-i="whitelist_title"></span><small id="scanStatus"></small></div>
@@ -201,7 +234,7 @@
             </section>
             <section class="card span2">
               <div class="ch"><span data-i="current_whitelist"></span><small id="wlCount"></small></div>
-              <div class="wlchips" id="wlList"></div>
+              <div class="wllist" id="wlList"></div>
               <div class="fieldhint" data-i="whitelist_hint"></div>
             </section>
           </div>
@@ -232,511 +265,6 @@
   <div class="err" id="err" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>
-  const { invoke } = window.__TAURI__.core;
-  const win = window.__TAURI__.window.getCurrentWindow();
-  const $ = id => document.getElementById(id);
-  const pct = v => v == null ? 'n/a' : v + '%';
-  let st, cfg = { lang: 'auto', theme: 'auto' }, cells = [], total = 0, lastCs = null;
-  let topo = null, sel = new Set(), mode = 'auto', page = 'dashboard', keyCores = [-1, -1, -1];
-  let scanned = null, scannedOnce = false, policyData = null, lastPolicyKey = '', wlBusy = false;
-  let bgScanned = null, bgScannedOnce = false, bgBusy = false;
-
-  const fail = e => { $('err').textContent = String(e); $('err').hidden = false; setTimeout(() => $('err').hidden = true, 5000); };
-  let toastTimer = null;
-  function toast(msg) {
-    const el = $('toast'); if (!el) return;
-    el.textContent = msg;
-    el.classList.add('on');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('on'), 1900);
-  }
-
-  function showPage(p) {
-    page = p;
-    document.querySelectorAll('.page').forEach(s => s.classList.toggle('on', s.id === 'page-' + p));
-    document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('on', b.dataset.page === p));
-    const sc = document.querySelector('.content');
-    if (sc) sc.scrollTop = 0;
-    if (p === 'whitelist') { renderWhitelistPage(); if (!scannedOnce && !wlBusy) runScan(); if (!bgScannedOnce && !bgBusy) runBgScan(); }
-    if (p === 'dashboard') tick();
-  }
-  document.querySelectorAll('.nav-item').forEach(b => b.onclick = () => showPage(b.dataset.page));
-
-  function setRing(active, n) {
-    $('ringTxt').textContent = n ? `${active}/${n}` : '—';
-    $('arc').style.strokeDashoffset = 163.4 * (1 - (n ? active / n : 0));
-    $('ring').classList.toggle('part', n > 0 && active < n);
-  }
-
-  function renderStatus(s) {
-    st = s;
-    $('plan').textContent = s.scheme;
-    $('plan2').textContent = s.scheme;
-    $('scheme').textContent = s.scheme;
-    $('sw').classList.toggle('on', s.unparked);
-    $('state').textContent = t(s.unparked ? 'on' : 'off');
-    $('state').classList.toggle('on', s.unparked);
-    $('hint').textContent = t(s.unparked ? 'hint_on' : 'hint_off');
-    $('ac').textContent = t('ac', { v: pct(s.values[0]) });
-    $('dc').textContent = t('dc', { v: pct(s.values[1]) });
-    $('bk').textContent = t(s.has_backup ? 'bk_yes' : 'bk_no');
-    if (!total) setRing(s.unparked ? s.cores : 0, s.cores);
-  }
-
-  async function call(cmd, args) {
-    $('err').hidden = true;
-    $('sw').disabled = true;
-    let r = null;
-    try { r = await invoke(cmd, args); renderStatus(r); } catch (e) { fail(e); }
-    $('sw').disabled = false;
-    return r;
-  }
-
-  function build(n) {
-    total = n;
-    $('grid').style.gridTemplateColumns = `repeat(${n > 8 ? 8 : 4},1fr)`;
-    $('grid').innerHTML = Array.from({ length: n }, (_, i) => `<div class="c"><div class="f"></div><i>${i}</i><u></u></div>`).join('');
-    cells = [...$('grid').children].map(el => ({ el, f: el.firstChild, u: el.lastChild }));
-  }
-
-  function parseCoreName(name) {
-    const p = String(name).split(',');
-    return p.length === 2 ? [Number(p[0]), Number(p[1])] : [0, Number(name) || 0];
-  }
-
-  function paint(cs) {
-    lastCs = cs;
-    if (cs.length !== total) build(cs.length);
-    const byKey = new Map();
-    if (topo) topo.sets.forEach(s => byKey.set(s.group + ':' + s.logical, s));
-    const game = new Set();
-    if (topo) {
-      const src = (mode === 'custom' && sel.size) ? sel : new Set(topo.auto_game_sets || []);
-      src.forEach(id => game.add(id));
-    }
-    const bg = new Set(topo ? (topo.auto_bg_sets || []) : []);
-    let parked = 0, util = 0, mhz = 0;
-    cs.forEach((c, i) => {
-      const k = cells[i];
-      const [g, l] = parseCoreName(c.name);
-      const ts = byKey.get(g + ':' + l);
-      parked += c.parked;
-      util += c.util; mhz += c.mhz;
-      k.el.classList.toggle('p', c.parked);
-      k.el.classList.toggle('game', !c.parked && !!ts && game.has(ts.id));
-      k.el.classList.toggle('smtbg', !c.parked && !!ts && bg.has(ts.id));
-      k.f.style.transform = 'scaleY(' + (c.util / 100) + ')';
-      k.u.textContent = c.parked ? 'P' : `${Math.round(c.util)}% · ${(c.mhz / 1000).toFixed(1)}G`;
-      k.el.title = t(c.parked ? 'core_p' : 'core_u', { i, u: Math.round(c.util), g: (c.mhz / 1000).toFixed(1) });
-    });
-    setRing(cs.length - parked, cs.length);
-    $('avg').textContent = `${Math.round(util / cs.length)}% · ${(mhz / cs.length / 1000).toFixed(1)} GHz · ${t('parked', { n: parked })}`;
-  }
-
-  async function tick() {
-    if (document.hidden) return;
-    try {
-      const cs = await invoke('cores');
-      if (cs.length) paint(cs);
-    } catch (e) { fail(e); }
-    try { policyData = await invoke('policy_state'); renderPolicy(policyData); } catch (_) {}
-  }
-
-  // ---- core binding editor ----
-  async function loadTopo() {
-    try {
-      topo = await invoke('topology_detail');
-      const saved = (cfg.custom_sets || []).filter(id => topo.sets.some(s => s.id === id));
-      mode = saved.length ? 'custom' : 'auto';
-      sel = new Set(saved.length ? saved : (topo.auto_game_sets || []));
-      if (Array.isArray(cfg.key_cores) && cfg.key_cores.length === 3) keyCores = cfg.key_cores.map(Number);
-      renderTopo();
-      renderPolicy(policyData);
-      if (lastCs) paint(lastCs);
-    } catch (e) { fail(e); }
-  }
-
-  function setMode(m) {
-    if (m === 'custom' && topo && sel.size === 0) sel = new Set(topo.auto_game_sets || []);
-    mode = m;
-    renderTopo();
-  }
-
-  function sortedSets() {
-    return topo ? [...topo.sets].sort((a, b) => (a.group - b.group) || (a.logical - b.logical)) : [];
-  }
-
-  function renderTopo() {
-    if (!topo) return;
-    const kind = t('kind_' + topo.kind);
-    $('topoKind').textContent = kind;
-    $('topoKind2').textContent = kind;
-    $('topoBig').textContent = String(topo.logical_count) + ' · ' + kind;
-    const l3 = (topo.l3_groups || []).map(g => `${g.size_mib} MiB`).join(' · ') || '—';
-    const chips =
-      `<span class="kchip"><b>${topo.logical_count}</b>&nbsp;${t('meta_logical')}</span>` +
-      `<span class="kchip">${t('meta_l3')}: <b>${l3}</b></span>` +
-      `<span class="kchip">${t('meta_groups')}: <b>${topo.groups}</b></span>` +
-      `<span class="kchip acc">${t('meta_plan')}</span>`;
-    $('dashTopo').innerHTML = chips;
-    $('topoMeta').innerHTML = chips;
-
-    const sets = sortedSets();
-    const autoGame = new Set(topo.auto_game_sets || []);
-    const autoBg = new Set(topo.auto_bg_sets || []);
-    $('coregrid').style.gridTemplateColumns = `repeat(${sets.length > 8 ? 8 : 4}, 1fr)`;
-    $('coregrid').innerHTML = sets.map(s => {
-      const on = mode === 'custom' ? sel.has(s.id) : autoGame.has(s.id);
-      const bg = mode === 'auto' && autoBg.has(s.id);
-      return `<button class="corebtn${on ? ' on' : ''}${bg ? ' bg' : ''}" data-id="${s.id}" aria-pressed="${on}" aria-label="${t('core_tile_tip', { c: s.core_index, l: s.logical })}" title="${t('core_tile_tip', { c: s.core_index, l: s.logical })}">${s.logical}<small>#${s.core_index}</small></button>`;
-    }).join('');
-    $('coregrid').querySelectorAll('.corebtn').forEach(b => b.onclick = () => {
-      if (mode !== 'custom') setMode('custom');
-      const id = Number(b.dataset.id);
-      if (sel.has(id)) sel.delete(id); else sel.add(id);
-      renderTopo();
-    });
-    $('mode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
-    const n = mode === 'custom' ? sel.size : autoGame.size;
-    const chosen = mode === 'custom' ? sets.filter(s => sel.has(s.id)) : sets.filter(s => autoGame.has(s.id));
-    const phys = new Set(chosen.map(s => (s.group || 0) + ':' + s.core_index)).size;
-    $('selCount').textContent = t('sel_count', { n: chosen.length, c: phys });
-    $('bindChips').innerHTML =
-      `<span class="kchip acc">${t(mode === 'custom' ? 'mode_custom' : 'mode_auto')}</span>` +
-      `<span class="kchip">${t('game_cores')}: <b>${chosen.length}</b></span>` +
-      `<span class="kchip">${t('legend_bg')}: <b>${autoBg.size}</b></span>` +
-      `<span class="kchip">${t('meta_logical')}: <b>${sets.length}</b></span>`;
-    $('bindModeHint').textContent = mode === 'custom' ? t('bind_hint_custom')
-      : (autoGame.size ? t('bind_hint_auto') : t('bind_hint_none'));
-    $('bindHint').textContent = mode === 'custom' ? t('bind_hint_custom')
-      : (autoGame.size ? t('bind_hint_auto') : t('bind_hint_none'));
-    renderKeyRows();
-    ['core0', 'invert', 'all', 'clear'].forEach(id => { $(id).disabled = mode !== 'custom'; });
-  }
-
-  function editSel(fn) {
-    if (mode !== 'custom') { setMode('custom'); if (sel.size === 0) sel = new Set(topo.auto_game_sets || []); }
-    fn(sortedSets());
-    renderTopo();
-  }
-
-  function physCores() {
-    if (!topo) return [];
-    const m = new Map();
-    topo.sets.forEach(s => { m.set(s.core_index, (m.get(s.core_index) || 0) + 1); });
-    return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([core, threads]) => ({ core, threads }));
-  }
-
-  function renderKeyRows() {
-    if (!topo) return;
-    const cores = physCores();
-    const labels = ['key_first', 'key_second', 'key_third'];
-    $('keyrows').innerHTML = labels.map((lk, i) => {
-      const cur = keyCores[i];
-      const btns = [`<button data-slot="${i}" data-core="-1" class="${cur < 0 ? 'on' : ''}">${t('key_auto')}</button>`]
-        .concat(cores.map(c => `<button data-slot="${i}" data-core="${c.core}" class="${cur === c.core ? 'on' : ''}">${t('key_core', { n: c.core })}${c.threads > 1 ? `<small>×${c.threads}</small>` : ''}</button>`));
-      return `<div class="keyline"><b>${t(lk)}</b><div class="seg keyseg">${btns.join('')}</div></div>`;
-    }).join('');
-    $('keyrows').querySelectorAll('button').forEach(b => b.onclick = () => {
-      keyCores[Number(b.dataset.slot)] = Number(b.dataset.core);
-      renderKeyRows();
-    });
-  }
-
-  $('mode').querySelectorAll('button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
-  $('all').onclick = () => editSel(sets => { sel = new Set(sets.map(s => s.id)); });
-  $('clear').onclick = () => editSel(() => { sel = new Set(); });
-  $('invert').onclick = () => editSel(sets => { const all = sets.map(s => s.id); sel = new Set(all.filter(id => !sel.has(id))); });
-  $('core0').onclick = () => editSel(sets => {
-    if (!sets.length) return;
-    const minCore = Math.min(...sets.map(s => s.core_index));
-    sets.filter(s => s.core_index === minCore).forEach(s => sel.delete(s.id));
-  });
-
-  // ---- whitelist page & policy comparison ----
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const exeFromPath = p => String(p || '').split(/[\\/]/).pop().trim().toLowerCase();
-  const normExeList = v => String(v || '').split(',').map(x => exeFromPath(x)).filter(x => x && x.endsWith('.exe'));
-
-  function wlToast(msg) { toast(msg); }
-
-  async function saveWhitelist() {
-    try {
-      cfg = await invoke('set_config', { cfg });
-      await invoke('apply_now');
-      await refreshPolicy();
-      renderWhitelistPage();
-    } catch (e) { fail(e); }
-  }
-
-  async function toggleWhitelist(field, exe, add) {
-    if (!exe) return;
-    const list = (cfg[field] || []).slice();
-    const i = list.indexOf(exe);
-    if (add && i < 0) list.push(exe);
-    if (!add && i >= 0) list.splice(i, 1);
-    list.sort();
-    cfg[field] = list;
-    await saveWhitelist();
-    wlToast(t(add ? 'whitelist_added' : 'whitelist_removed') + ': ' + exe);
-  }
-
-  async function addWhitelistValues(field, values) {
-    const list = (cfg[field] || []).slice();
-    let changed = false;
-    for (const v of values) { if (v && list.indexOf(v) < 0) { list.push(v); changed = true; } }
-    if (!changed) return false;
-    list.sort();
-    cfg[field] = list;
-    await saveWhitelist();
-    return true;
-  }
-
-  async function manualAdd(field, inputId) {
-    const vals = normExeList($(inputId).value);
-    if (!vals.length) return;
-    const changed = await addWhitelistValues(field, vals);
-    if (changed) { $(inputId).value = ''; wlToast(t('whitelist_added') + ': ' + vals.join(', ')); }
-  }
-
-  async function pickAndAdd(field) {
-    try {
-      const path = await invoke('pick_game_exe');
-      if (!path) return;
-      const exe = exeFromPath(path);
-      if (!exe || !exe.endsWith('.exe')) { fail('Not an .exe file'); return; }
-      const changed = await addWhitelistValues(field, [exe]);
-      wlToast(changed ? (t('whitelist_added') + ': ' + exe) : (t('whitelist_saved') + ': ' + exe));
-    } catch (e) { fail(e); }
-  }
-
-  async function runScan() {
-    if (wlBusy) return;
-    wlBusy = true;
-    if ($('scanStatus')) $('scanStatus').textContent = t('scanning');
-    try {
-      scanned = await invoke('scan_games');
-      scannedOnce = true;
-    } catch (e) { fail(e); scanned = scanned || []; }
-    wlBusy = false;
-    renderWhitelistPage();
-    if (scannedOnce) toast(scanned && scanned.length ? t('games_found', { n: scanned.length }) : t('games_none'));
-  }
-
-  async function runBgScan() {
-    if (bgBusy) return;
-    bgBusy = true;
-    try {
-      bgScanned = await invoke('scan_background');
-      bgScannedOnce = true;
-    } catch (e) { fail(e); bgScanned = bgScanned || []; }
-    bgBusy = false;
-    renderWhitelistPage();
-    if (bgScannedOnce) toast(bgScanned && bgScanned.length ? t('bg_found', { n: bgScanned.length }) : t('bg_empty'));
-  }
-
-  async function refreshPolicy() {
-    try { policyData = await invoke('policy_state'); } catch (_) { return; }
-    renderPolicy(policyData);
-  }
-
-  function renderPolicy(ps) {
-    if (!ps || !$('policyCard')) return;
-    policyData = ps;
-    const card = $('policyCard');
-    let label = t('policy_disabled');
-    if (ps.scheduler_enabled) label = ps.on_battery ? t('policy_battery') : (ps.game_running ? t('policy_active', { g: ps.running_games.join(', ') }) : t('policy_enabled_idle'));
-    $('policyState').textContent = label;
-    card.classList.toggle('live', !!ps.active);
-    if (!topo) return;
-    const sets = sortedSets();
-    const game = new Set(ps.game_sets || []);
-    const bg = new Set(ps.bg_sets || []);
-    $('beforeGrid').innerHTML = sets.map(s => `<span class="csq" title="${esc(t('core_tile_tip', { c: s.core_index, l: s.logical }))}">${s.logical}</span>`).join('');
-    $('afterGrid').innerHTML = sets.map(s => {
-      const g = game.has(s.id), b = bg.has(s.id);
-      const cls = 'csq' + (g ? ' g' : '') + (b ? ' b' : '');
-      return `<span class="${cls}" title="${esc(t('core_tile_tip', { c: s.core_index, l: s.logical }))}">${s.logical}</span>`;
-    }).join('');
-    let note = '';
-    if (!ps.scheduler_enabled) note = t('policy_hint_disabled');
-    else if (ps.has_game_policy) note = (ps.mode === 'custom' ? t('policy_hint_custom') : t('policy_hint_auto')) + (ps.bg_sets && ps.bg_sets.length ? ' · ' + t('policy_bg_note') + ': ' + ps.bg_sets.length : '');
-    else note = t('policy_none_bind') + (ps.bg_sets && ps.bg_sets.length ? ' · ' + t('policy_bg_note') + ': ' + ps.bg_sets.length : '');
-    $('policyNote').textContent = note;
-    const key = (ps.active ? '1' : '0') + '|' + (ps.game_sets || []).join(',') + '|' + (ps.bg_sets || []).join(',');
-    if (key !== lastPolicyKey) {
-      lastPolicyKey = key;
-      card.classList.remove('activating');
-      void card.offsetWidth;
-      card.classList.add('activating');
-      setTimeout(() => card.classList.remove('activating'), 500);
-    }
-  }
-
-  function renderWhitelistPage() {
-    if (!$('wlList')) return;
-    const procs = cfg.processes || [], bg = cfg.bg_processes || [];
-    $('wlCount').textContent = t('wl_count', { n: procs.length });
-    $('bgCount').textContent = t('bg_count', { n: bg.length }) + (bgScanned ? ' · ' + t('bg_found', { n: bgScanned.length }) : '');
-    const bwc = $('bindWlCount');
-    if (bwc) bwc.textContent = t('wl_count', { n: procs.length }) + ' · ' + t('legend_bg') + ' ' + bg.length;
-    $('wlList').innerHTML = procs.length
-      ? procs.map(n => `<span class="kchip">${esc(n)}<button class="wldel" data-exe="${esc(n)}" aria-label="${esc(t('remove'))}">×</button></span>`).join('')
-      : `<span class="hint">${esc(t('wl_empty'))}</span>`;
-    $('wlList').querySelectorAll('.wldel').forEach(b => b.onclick = () => toggleWhitelist('processes', b.dataset.exe, false));
-    $('bgList').innerHTML = bg.length
-      ? bg.map(n => `<span class="kchip">${esc(n)}<button class="wldel" data-exe="${esc(n)}" aria-label="${esc(t('remove'))}">×</button></span>`).join('')
-      : `<span class="hint">${esc(t('bg_empty'))}</span>`;
-    $('bgList').querySelectorAll('.wldel').forEach(b => b.onclick = () => toggleWhitelist('bg_processes', b.dataset.exe, false));
-    if ($('bgGameList')) {
-      if (bgScanned && bgScanned.length) {
-        $('bgGameList').innerHTML = bgScanned.map(g => {
-          const exe = g.exe || g.name;
-          const on = bg.indexOf(exe) >= 0;
-          const src = t('source_running') || 'Running';
-          const same = !g.name || g.name.toLowerCase() === exe.toLowerCase();
-          const tail = same ? `<span class="sub">${esc(src)}</span>` : `<span class="sub">${esc(exe)} · ${esc(src)}</span>`;
-          return `<label class="opt"><span><b class="gname">${esc(same ? exe : g.name)}</b> ${tail}</span><input type="checkbox" data-exe="${esc(exe)}" ${on ? 'checked' : ''}></label>`;
-        }).join('');
-        $('bgGameList').querySelectorAll('input[type=checkbox]').forEach(cb => cb.onchange = () => toggleWhitelist('bg_processes', cb.dataset.exe, cb.checked));
-      } else {
-        $('bgGameList').innerHTML = '';
-      }
-    }
-    if (scanned) {
-      $('scanStatus').textContent = t('games_found', { n: scanned.length });
-      $('gameList').innerHTML = scanned.length
-        ? scanned.map(g => {
-            const on = procs.indexOf(g.exe) >= 0;
-            const src = t('source_' + g.source) || g.source;
-            return `<label class="opt"><span><b class="gname">${esc(g.name)}</b> <span class="sub">${esc(g.exe)} · ${esc(src)}</span></span><input type="checkbox" data-exe="${esc(g.exe)}" ${on ? 'checked' : ''}></label>`;
-          }).join('')
-        : `<div class="fieldhint">${esc(t('games_none'))}</div>`;
-      $('gameList').querySelectorAll('input[type=checkbox]').forEach(cb => cb.onchange = () => toggleWhitelist('processes', cb.dataset.exe, cb.checked));
-    } else {
-      $('gameList').innerHTML = '';
-    }
-  }
-
-  // language + theme: static texts via i18n.js, dynamic ones re-rendered here
-  function relabel() {
-    applyPrefs(cfg);
-    $('lang').innerHTML = `<option value="auto">${t('t_auto')}</option>` + Object.entries(LANGS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
-    $('lang').value = cfg.lang;
-    document.querySelectorAll('#theme button').forEach(b => { b.textContent = t('t_' + b.dataset.v); b.classList.toggle('on', b.dataset.v === cfg.theme); });
-    if (st) renderStatus(st);
-    if (lastCs) paint(lastCs);
-    renderTopo();
-    renderWhitelistPage();
-    renderPolicy(policyData);
-  }
-
-  async function saveCfg() {
-    try {
-      cfg = await invoke('set_config', { cfg: { ...cfg,
-        guard: $('guard').checked, background: $('bg').checked,
-        scheduler_enabled: $('sched').checked,
-        avoid_core0: $('avoid0').checked,
-        custom_sets: mode === 'custom' ? [...sel] : [],
-        key_cores: keyCores,
-        lang: $('lang').value } });
-      relabel();
-      renderWhitelistPage();
-      toast(t('toast_saved'));
-    } catch (e) { fail(e); }
-  }
-
-  $('sw').onclick = () => call('set_unpark', { on: !st.unparked }).then(r => {
-    if (r) toast(r.unparked ? t('toast_unpark_on') : t('toast_parked'));
-  });
-  $('bindSummary').onclick = () => showPage('bind');
-  $('bindSummary').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPage('bind'); } };
-  $('guard').onchange = saveCfg;
-  $('bg').onchange = saveCfg;
-  $('sched').onchange = saveCfg;
-  $('avoid0').onchange = saveCfg;
-  $('lang').onchange = saveCfg;
-  $('refresh').onclick = async () => { await tick(); await call('status'); await loadTopo(); toast(t('toast_refresh')); };
-
-  $('gotoWhitelist').onclick = () => showPage('whitelist');
-  $('scanGames').onclick = () => runScan();
-  $('scanBg').onclick = () => runBgScan();
-  $('pickGameExe').onclick = () => pickAndAdd('processes');
-  $('pickBgExe').onclick = () => pickAndAdd('bg_processes');
-  $('addAllGames').onclick = async () => {
-    if (!scanned || !scanned.length) { wlToast(t('games_none')); return; }
-    const changed = await addWhitelistValues('processes', scanned.map(g => g.exe));
-    if (changed) wlToast(t('whitelist_saved'));
-  };
-  $('removeAllGames').onclick = async () => {
-    if (!(cfg.processes || []).length) return;
-    cfg.processes = [];
-    await saveWhitelist();
-    wlToast(t('whitelist_removed'));
-  };
-  $('addGameManual').onclick = () => manualAdd('processes', 'gameInput');
-  $('addBgManual').onclick = () => manualAdd('bg_processes', 'bgInput');
-  $('gameInput').onkeydown = e => { if (e.key === 'Enter') manualAdd('processes', 'gameInput'); };
-  $('bgInput').onkeydown = e => { if (e.key === 'Enter') manualAdd('bg_processes', 'bgInput'); };
-
-  $('resched').onclick = async () => {
-    try {
-      await invoke('restore_scheduling');
-      cfg.custom_sets = [];
-      cfg.key_cores = [-1, -1, -1];
-      sel = new Set();
-      keyCores = [-1, -1, -1];
-      mode = 'auto';
-      await saveCfg();
-      await loadTopo();
-      $('applyMsg').textContent = t('restored');
-      setTimeout(() => { $('applyMsg').textContent = ''; }, 2500);
-      toast(t('restored'));
-    } catch (e) { fail(e); }
-  };
-  $('saveApply').onclick = async () => {
-    if (!topo) return;
-    if (mode === 'custom' && sel.size === 0) { fail(t('need_core')); return; }
-    await saveCfg();
-    try {
-      await invoke('apply_now');
-      await loadTopo();
-      $('applyMsg').textContent = t('applied');
-      setTimeout(() => { $('applyMsg').textContent = ''; }, 2500);
-      toast(t('applied'));
-    } catch (e) { fail(e); }
-  };
-  document.querySelectorAll('#theme button').forEach(b => b.onclick = () => { cfg.theme = b.dataset.v; saveCfg(); });
-  $('auto').onchange = () => invoke('set_autostart', { on: $('auto').checked })
-    .then(() => toast($('auto').checked ? t('toast_autostart_on') : t('toast_autostart_off')))
-    .catch(e => { fail(e); $('auto').checked = !$('auto').checked; });
-
-  $('gear').onclick = () => showPage('settings');
-  document.querySelectorAll('#theme button').forEach(b => b.onclick = () => { cfg.theme = b.dataset.v; saveCfg(); });
-  document.onkeydown = e => { /* reserved */ };
-  $('min').onclick = () => win.minimize();
-  $('max').onclick = () => { win.toggleMaximize().catch(e => fail(e)); };
-  $('close').onclick = () => win.close();
-
-  window.__TAURI__.event.listen('status', e => renderStatus(e.payload)); // from the tray menu / guard
-  relabel();
-  invoke('get_config').then(c => {
-    cfg = c;
-    $('guard').checked = c.guard; $('bg').checked = c.background;
-    $('sched').checked = !!c.scheduler_enabled;
-    $('avoid0').checked = !!c.avoid_core0;
-    if (Array.isArray(c.key_cores) && c.key_cores.length === 3) keyCores = c.key_cores.map(Number);
-    relabel();
-    renderWhitelistPage();
-    loadTopo();
-    refreshPolicy();
-  });
-  invoke('get_autostart').then(v => $('auto').checked = v);
-  call('status');
-  { const sc = document.querySelector('.content'); if (sc) sc.scrollTop = 0; }
-  // slower when the window is not focused: nobody is reading it that closely
-  (function loop() { tick().finally(() => setTimeout(loop, document.hasFocus() ? 1000 : 3000)); })();
-</script>
+<script src="index.js"></script>
 </body>
 </html>

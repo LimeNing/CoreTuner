@@ -1,4 +1,4 @@
-/* Coreflow — Apple web design language (awesome-design-md › design-md/apple)
+/* CoreTuner — Apple web design language (awesome-design-md › design-md/apple)
  * One Action Blue (#0066cc), white + parchment canvases, hairline utility cards (18px radius),
  * SF Pro type scale, no decorative gradients, no shadows, no glass.
  * Switch on = green. Reduced motion / transparency / contrast fallbacks included.
@@ -268,6 +268,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .legend i { width:10px; height:10px; border-radius:3px; display:inline-block; background:var(--fill-2); border:1px solid var(--line); }
 .legend i.g { background:var(--acc); border-color:var(--acc); }
 .legend i.b { border-color:var(--body-strong); border-style:dashed; }
+.legend i.sys { border-color:transparent; }
+.legend i.p { opacity:0.55; border:1px dashed var(--mut); }
 
 /* Chips */
 .kchip {
@@ -405,9 +407,24 @@ input[type=text]:focus, select:focus { border-color:var(--acc-focus); box-shadow
 .gamelist .opt { padding:12px 0; }
 .gamelist .opt .gname { font-weight:600; }
 .gamelist input[type=checkbox] { transform:scale(0.85); transform-origin:right center; }
+/* Candidate rows are not click-to-toggle: only the switch toggles, so the
+   process name/source text stays selectable for copying. */
+.gamelist .opt { cursor:default; }
+.gamelist .opt > span { user-select:text; -webkit-user-select:text; cursor:text; }
+.gamelist .opt input[type=checkbox] { cursor:pointer; }
+.gamelist .opt > span { min-width:0; flex:1; }
+.gamelist .opt .lpath { display:block; margin-top:2px; font-size:11px; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:520px; }
 .wlchips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 .kchip .wldel { border:0; background:none; color:var(--mut); font:inherit; cursor:pointer; padding:0 2px; line-height:1; font-size:14px; border-radius:50%; }
 .kchip .wldel:hover { color:var(--err); }
+/* Current game whitelist: one row per game with a Launch action on the right */
+.wllist { display:flex; flex-direction:column; margin-top:10px; }
+.wlrow { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line-soft); }
+.wlrow:first-child { border-top:0; padding-top:2px; }
+.wlrow .wlname { flex:1; min-width:0; font-size:14px; font-weight:600; letter-spacing:-0.224px; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; }
+.wlrow .wlname small { color:var(--mut); font-size:12px; font-weight:400; margin-left:8px; letter-spacing:-0.12px; }
+.wlrow .wldel { border:0; background:none; color:var(--mut); font:inherit; cursor:pointer; padding:2px 4px; line-height:1; font-size:16px; border-radius:50%; flex:none; }
+.wlrow .wldel:hover { color:var(--err); }
 /* Auto policy comparison (before -> after) */
 .compare { display:flex; align-items:center; gap:12px; }
 .cmpcol { flex:1; min-width:0; }
@@ -436,3 +453,316 @@ input[type=text]:focus, select:focus { border-color:var(--acc-focus); box-shadow
 @media (prefers-reduced-motion: reduce) {
   .toast, .toast.on { transform:translate(-50%,0) !important; transition:opacity 160ms ease, visibility 0s !important; }
 }
+
+/* Apple-style control refinement (reference: apple.com.cn/ipad-mini).
+   One accent (Action Blue), quiet surfaces, uniform light-glass secondary
+   controls and switches, and filled pill fields with a leading search glyph. */
+:root {
+  --field-bg: rgba(0, 0, 0, 0.045);
+  --field-bg-hover: rgba(0, 0, 0, 0.06);
+  --field-ring: rgba(0, 113, 227, 0.16);
+  --secondary-bg: rgba(0, 113, 227, 0.065);
+  --secondary-bg-hover: rgba(0, 113, 227, 0.11);
+  --secondary-border: rgba(0, 113, 227, 0.15);
+  --secondary-border-hover: rgba(0, 113, 227, 0.28);
+  --cta-hover: #0071e3;
+  --track-off: rgba(120, 120, 128, 0.22);
+}
+:root[data-theme="dark"] {
+  --field-bg: rgba(255, 255, 255, 0.075);
+  --field-bg-hover: rgba(255, 255, 255, 0.11);
+  --field-ring: rgba(41, 151, 255, 0.22);
+  --secondary-bg: rgba(41, 151, 255, 0.14);
+  --secondary-bg-hover: rgba(41, 151, 255, 0.22);
+  --secondary-border: rgba(120, 175, 255, 0.22);
+  --secondary-border-hover: rgba(140, 190, 255, 0.38);
+  --cta-hover: #147ce5;
+  --track-off: rgba(140, 140, 150, 0.30);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --field-bg: rgba(255, 255, 255, 0.075);
+    --field-bg-hover: rgba(255, 255, 255, 0.11);
+    --field-ring: rgba(41, 151, 255, 0.22);
+    --secondary-bg: rgba(41, 151, 255, 0.14);
+    --secondary-bg-hover: rgba(41, 151, 255, 0.22);
+    --secondary-border: rgba(120, 175, 255, 0.22);
+    --secondary-border-hover: rgba(140, 190, 255, 0.38);
+    --cta-hover: #147ce5;
+    --track-off: rgba(140, 140, 150, 0.30);
+  }
+}
+
+/* Primary action: solid blue, hairline neutral shadow instead of glow. */
+.btn-accent {
+  background: var(--acc-fill);
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+}
+.btn-accent:hover { background: var(--cta-hover); filter: none; }
+.btn-accent:active { transform: scale(0.97); }
+
+/* Secondary & launch controls: quiet light-blue glass, no heavy gradient/glow. */
+.btn-ghost, .mini, .wlrow .wlrun {
+  background: var(--secondary-bg);
+  border: 1px solid var(--secondary-border);
+  color: var(--acc);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: background-color var(--dur-hover) ease, border-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+}
+.btn-ghost:hover, .mini:hover, .wlrow .wlrun:hover {
+  background: var(--secondary-bg-hover);
+  border-color: var(--secondary-border-hover);
+  box-shadow: none;
+  filter: none;
+}
+.btn-ghost:active, .mini:active, .wlrow .wlrun:active { transform: scale(0.97); }
+.btn-ghost:focus-visible, .mini:focus-visible, .wlrow .wlrun:focus-visible { outline: 2px solid var(--acc-focus); outline-offset: 2px; }
+.btn-ghost:disabled, .mini:disabled, .wlrow .wlrun:disabled { opacity: 0.45; cursor: default; filter: none; }
+.mini:disabled:active, .wlrow .wlrun:disabled:active { transform: none; }
+.wlrow .wlrun { display:inline-flex; align-items:center; justify-content:center; flex:none; white-space:nowrap; cursor:pointer; border-radius: 9999px; height: 32px; padding: 0 18px; font-size: 13px; font-weight: 500; }
+.wlrow .wlrun:active { transform: scale(0.95); }
+
+/* Fields & search: filled capsules (iPad mini-style search field). */
+input[type=text], select {
+  background: var(--field-bg);
+  border: 1px solid transparent;
+  box-shadow: none;
+  transition: background-color var(--dur-hover) ease, border-color var(--dur-hover) ease, box-shadow var(--dur-hover) ease;
+}
+input[type=text]:hover, select:hover { background: var(--field-bg-hover); }
+input[type=text]:focus, select:focus {
+  background: var(--bg-cell);
+  border-color: var(--acc-focus);
+  box-shadow: 0 0 0 3px var(--field-ring);
+}
+.wlsearch-ic {
+  position: absolute; left: 16px; top: 50%; width: 16px; height: 16px;
+  transform: translateY(-50%);
+  fill: none; stroke: var(--mut); stroke-width: 1.8; stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* Switches: shared quiet iOS-style language for .sw and checkboxes. */
+.sw, input[type=checkbox] {
+  background: var(--track-off);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: background-color 220ms ease;
+}
+.sw::after, input[type=checkbox]::after {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sw.on, input[type=checkbox]:checked {
+  background: var(--green);
+  box-shadow: none;
+}
+.sw.on::after, input[type=checkbox]:checked::after {
+  transform: translateX(20px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw::after, input[type=checkbox]::after { transition: none !important; }
+  .sw.on::after, input[type=checkbox]:checked::after { transform: translateX(20px) !important; }
+}
+
+/* Dashboard: frame-rate & CPU-scheduling history charts */
+.record-toggles { display:flex; align-items:center; gap:14px; font-weight:400; }
+.rec-tog { display:inline-flex; align-items:center; gap:7px; cursor:pointer; font-size:12px; color:var(--mut); white-space:nowrap; }
+.rec-tog input[type=checkbox] { transform:scale(0.72); transform-origin:center; }
+.record-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.chart-box { min-width:0; }
+.chart-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:12px; font-weight:600; letter-spacing:-0.12px; margin-bottom:4px; }
+.chart-head b { font-weight:600; }
+.chart-head small { color:var(--mut); font-weight:400; font-size:11px; }
+.chart-box canvas { width:100%; height:150px; display:block; }
+.chart-legend { display:flex; gap:12px; margin-top:4px; font-size:11px; color:var(--mut); }
+.chart-legend i { display:inline-block; width:10px; height:2px; border-radius:1px; margin-right:4px; vertical-align:middle; }
+.chart-legend i.cpu { background:var(--acc); }
+.chart-legend i.core { background:var(--green); }
+@media (max-width:900px) {
+  .record-grid { grid-template-columns:1fr; }
+  #recordCard .ch { flex-wrap:wrap; }
+  .record-toggles { flex-wrap:wrap; justify-content:flex-end; }
+}
+
+/* ===== CoreTuner 1.0.1 — frosted grey surfaces + blue pill actions =====
+   Grey surfaces become translucent frosted glass; blue actions / selected
+   states use the solid blue pill button language (gradient + inner highlight
+   + soft blue shadow, white text). Backup of the previous theme:
+   backups/2026-12-29-flat-ui/ (copy files back and rebuild to roll back). */
+:root {
+  --frost-bg: rgba(255, 255, 255, 0.56);
+  --frost-bg-strong: rgba(255, 255, 255, 0.78);
+  --frost-tint: rgba(236, 237, 241, 0.58);
+  --frost-tint-hover: rgba(226, 228, 234, 0.74);
+  --frost-border: rgba(255, 255, 255, 0.74);
+  --frost-shadow: 0 12px 36px rgba(31, 42, 68, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  --blue-btn: linear-gradient(180deg, #0a70d8 0%, #0066cc 100%);
+  --blue-btn-hover: linear-gradient(180deg, #1278e2 0%, #006fd6 100%);
+  --blue-btn-shadow: 0 5px 14px rgba(0, 102, 204, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  --page-grad: radial-gradient(1100px 680px at 6% -8%, rgba(160, 196, 255, 0.55) 0%, rgba(160, 196, 255, 0) 60%), radial-gradient(900px 640px at 100% 0%, rgba(206, 190, 255, 0.48) 0%, rgba(206, 190, 255, 0) 55%), radial-gradient(900px 620px at 55% 110%, rgba(170, 228, 227, 0.5) 0%, rgba(170, 228, 227, 0) 60%), #eef1f6;
+}
+:root[data-theme="dark"] {
+  --frost-bg: rgba(38, 38, 42, 0.58);
+  --frost-bg-strong: rgba(48, 48, 53, 0.78);
+  --frost-tint: rgba(48, 48, 53, 0.58);
+  --frost-tint-hover: rgba(58, 58, 64, 0.74);
+  --frost-border: rgba(255, 255, 255, 0.14);
+  --frost-shadow: 0 14px 40px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --blue-btn: linear-gradient(180deg, #1278e2 0%, #0066cc 100%);
+  --blue-btn-hover: linear-gradient(180deg, #1b80e8 0%, #0071e3 100%);
+  --blue-btn-shadow: 0 5px 14px rgba(0, 102, 204, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --page-grad: radial-gradient(1100px 680px at 6% -8%, rgba(32, 52, 98, 0.7) 0%, rgba(32, 52, 98, 0) 60%), radial-gradient(900px 640px at 100% 0%, rgba(64, 42, 92, 0.6) 0%, rgba(64, 42, 92, 0) 55%), radial-gradient(900px 620px at 55% 110%, rgba(20, 60, 68, 0.55) 0%, rgba(20, 60, 68, 0) 60%), #101013;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --frost-bg: rgba(38, 38, 42, 0.58);
+    --frost-bg-strong: rgba(48, 48, 53, 0.78);
+    --frost-tint: rgba(48, 48, 53, 0.58);
+    --frost-tint-hover: rgba(58, 58, 64, 0.74);
+    --frost-border: rgba(255, 255, 255, 0.14);
+    --frost-shadow: 0 14px 40px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --blue-btn: linear-gradient(180deg, #1278e2 0%, #0066cc 100%);
+    --blue-btn-hover: linear-gradient(180deg, #1b80e8 0%, #0071e3 100%);
+    --blue-btn-shadow: 0 5px 14px rgba(0, 102, 204, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    --page-grad: radial-gradient(1100px 680px at 6% -8%, rgba(32, 52, 98, 0.7) 0%, rgba(32, 52, 98, 0) 60%), radial-gradient(900px 640px at 100% 0%, rgba(64, 42, 92, 0.6) 0%, rgba(64, 42, 92, 0) 55%), radial-gradient(900px 620px at 55% 110%, rgba(20, 60, 68, 0.55) 0%, rgba(20, 60, 68, 0) 60%), #101013;
+  }
+}
+body { background: var(--page-grad) !important; background-attachment: fixed; }
+.main { background: transparent !important; }
+.side {
+  background: var(--frost-bg) !important;
+  border-right: 1px solid var(--frost-border);
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+}
+.card {
+  background: var(--frost-bg) !important;
+  border: 1px solid var(--frost-border) !important;
+  box-shadow: var(--frost-shadow) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
+}
+.nav-item { border-radius: 12px; }
+.nav-item.on { background: var(--blue-btn) !important; color: #ffffff !important; box-shadow: var(--blue-btn-shadow); }
+.nav-item.on svg { color: #ffffff; }
+input[type=text], select {
+  background: var(--frost-tint) !important;
+  border: 1px solid var(--frost-border) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
+}
+input[type=text]:hover, select:hover { background: var(--frost-tint-hover) !important; }
+input[type=text]:focus, select:focus {
+  background: var(--frost-bg-strong) !important;
+  border-color: #0a70d8 !important;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.18) !important;
+}
+.btn-accent, .primary, .btn-ghost, .mini, .wlrow .wlrun {
+  background: var(--blue-btn) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: var(--blue-btn-shadow) !important;
+  font-weight: 500;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+.btn-accent:hover, .primary:hover, .btn-ghost:hover, .mini:hover, .wlrow .wlrun:hover {
+  background: var(--blue-btn-hover) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  filter: none;
+}
+.btn-accent:active, .primary:active, .btn-ghost:active, .mini:active, .wlrow .wlrun:active { transform: scale(0.96); }
+.kchip {
+  background: var(--frost-tint) !important;
+  border: 1px solid var(--frost-border) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+}
+.kchip.acc { background: var(--blue-btn) !important; border-color: transparent !important; color: #ffffff !important; font-weight: 600; box-shadow: var(--blue-btn-shadow); }
+.kchip.acc b { color: #ffffff !important; }
+.seg {
+  background: var(--frost-tint) !important;
+  border: 1px solid var(--frost-border);
+  -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+}
+.seg button.on { background: var(--blue-btn) !important; color: #ffffff !important; box-shadow: var(--blue-btn-shadow); }
+.corebtn {
+  background: var(--frost-tint) !important;
+  border: 1px solid var(--frost-border) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+}
+.corebtn.on { background: var(--blue-btn) !important; border-color: transparent !important; color: #ffffff !important; font-weight: 600; box-shadow: var(--blue-btn-shadow); }
+.corebtn.bg { border: 1px dashed var(--frost-border) !important; }
+.c {
+  background: var(--frost-tint) !important;
+  border: 1px solid var(--frost-border) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+}
+.c.game { background: var(--blue-btn) !important; border-color: transparent !important; color: #ffffff !important; box-shadow: var(--blue-btn-shadow); }
+.c.game u { color: rgba(255, 255, 255, 0.86) !important; }
+.c.game .f { background: rgba(255, 255, 255, 0.20) !important; }
+.c.smtbg { border: 1px dashed var(--body-strong) !important; }
+.c.p { background: var(--frost-tint) !important; border: 1px dashed var(--mut) !important; opacity: 0.42; }
+.csq {
+  background: var(--frost-tint) !important;
+  border: 1px solid var(--frost-border) !important;
+  border-radius: 7px;
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+}
+.csq.g { background: var(--blue-btn) !important; color: #ffffff !important; border-color: transparent !important; font-weight: 600; box-shadow: 0 2px 6px rgba(0, 102, 204, 0.20); }
+.csq.b { outline: 1.5px dashed var(--body-strong); outline-offset: -2px; }
+.legend i { background: var(--frost-tint); border-color: var(--frost-border); }
+.legend i.g { background: var(--blue-btn); border-color: transparent; }
+@media (prefers-reduced-transparency: reduce) {
+  body { background: var(--page-grad) !important; }
+}
+
+/* CoreTuner 1.0.1 — dark glass title bar & toast (keep the frosted language
+   consistent across the whole window, not only the light cards). */
+.top {
+  background: rgba(20, 20, 24, 0.66) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+:root[data-theme="dark"] .top { background: rgba(14, 14, 18, 0.72) !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .top { background: rgba(14, 14, 18, 0.72) !important; }
+}
+.icon-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.toast {
+  background: rgba(24, 24, 28, 0.72) !important;
+  color: #f5f5f7 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+/* CoreTuner 1.0.1 — finishing touches */
+:root {
+  --frost-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.50) 0%, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, 0.16) 100%);
+}
+:root[data-theme="dark"] {
+  --frost-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, 0.05) 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --frost-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 36%, rgba(255, 255, 255, 0.05) 100%);
+  }
+}
+.card, .side { background-image: var(--frost-sheen) !important; }
+.nav-item:hover { background: rgba(120, 120, 128, 0.12); }
+.nav-item.on:hover { background: var(--blue-btn-hover) !important; color: #ffffff !important; }
+.btn-accent:hover, .primary:hover { transform: translateY(-1px); }
+.content::-webkit-scrollbar, .gamelist::-webkit-scrollbar { width: 9px; height: 9px; }
+.content::-webkit-scrollbar-track, .gamelist::-webkit-scrollbar-track { background: transparent; }
+.content::-webkit-scrollbar-thumb, .gamelist::-webkit-scrollbar-thumb { background: rgba(120, 120, 128, 0.28); border-radius: 9999px; border: 2px solid transparent; background-clip: padding-box; }
+.content::-webkit-scrollbar-thumb:hover, .gamelist::-webkit-scrollbar-thumb:hover { background: rgba(120, 120, 128, 0.45); background-clip: padding-box; }
+.btn-accent:active, .primary:active { transform: scale(0.96); }

@@ -4,6 +4,7 @@
 
 use serde::Serialize;
 use std::ffi::c_void;
+use std::sync::OnceLock;
 
 const RELATION_CACHE: u32 = 2;
 
@@ -85,6 +86,13 @@ pub struct Topology {
     pub l3_groups: Vec<L3Group>,
     pub efficiency_classes: Vec<u8>,
     pub kind: TopologyKind,
+}
+
+static TOPOLOGY: OnceLock<Topology> = OnceLock::new();
+
+/// Hardware topology is static for the lifetime of the process; discover once.
+pub fn cached() -> &'static Topology {
+    TOPOLOGY.get_or_init(discover)
 }
 
 #[derive(Clone, Debug, Serialize, Default)]
@@ -189,7 +197,7 @@ fn parse_l3(buf: &[u8], sets: &[CpuSet]) -> Vec<L3Group> {
             let mut members = Vec::new();
             let count_at_38 = read_u16(buf, off + 38).map(|c| c as usize);
             let new_layout = rec_size >= 56
-                && count_at_38.map_or(false, |c| c >= 1 && 40 + c * 16 <= rec_size);
+                && count_at_38.is_some_and(|c| c >= 1 && 40 + c * 16 <= rec_size);
             let mut apply_group = |base: usize| {
                 if base + 16 <= off + rec_size {
                     if let (Some(mask), Some(group)) = (read_u64(buf, base), read_u16(buf, base + 8)) {
@@ -303,23 +311,31 @@ pub fn plan(t: &Topology, bg_enabled: bool, avoid_core0: bool) -> Plan {
             Plan::default()
         }
         TopologyKind::TieredCores => {
-            let bg = if bg_enabled {
-                let min_eff = t.efficiency_classes.iter().copied().min().unwrap_or(0);
-                // Any tier above the fastest class (E-cores, LPE-cores) is a background candidate.
-                let e: Vec<u32> = t
-                    .sets
-                    .iter()
-                    .filter(|s| s.efficiency_class > min_eff)
-                    .map(|s| s.id)
-                    .collect();
-                (!e.is_empty()).then_some(e)
-            } else {
-                None
-            };
+            // Higher EfficiencyClass = faster / less power-efficient cores.
+            // Bind the game to the fastest class (P-cores) and background to
+            // every slower class (E-cores, LPE-cores). `avoid_core0` keeps the
+            // lowest physical core (both SMT siblings) free for OS interrupts.
+            let max_eff = t.efficiency_classes.iter().copied().max().unwrap_or(0);
+            let first_core = avoid_core0
+                .then(|| t.sets.iter().map(|s| (s.group, s.core_index)).min())
+                .flatten();
+            let keep = |s: &&CpuSet| first_core.is_none_or(|fc| (s.group, s.core_index) != fc);
+            let game: Vec<u32> = t
+                .sets
+                .iter()
+                .filter(|s| s.efficiency_class == max_eff && keep(s))
+                .map(|s| s.id)
+                .collect();
+            let bg: Vec<u32> = t
+                .sets
+                .iter()
+                .filter(|s| s.efficiency_class < max_eff && keep(s))
+                .map(|s| s.id)
+                .collect();
             Plan {
-                game_sets: None,
-                bg_sets: bg,
-                reason: "tiered-cores: leave game to OS scheduler; optional background on efficiency cores".into(),
+                game_sets: (!game.is_empty()).then_some(game),
+                bg_sets: (bg_enabled && !bg.is_empty()).then_some(bg),
+                reason: "tiered-cores: game on performance cores; optional background on efficiency cores".into(),
             }
         }
         TopologyKind::MultiL3 | TopologyKind::LargeL3Single | TopologyKind::Uniform => {
@@ -353,8 +369,8 @@ pub fn plan(t: &Topology, bg_enabled: bool, avoid_core0: bool) -> Plan {
 }
 
 pub fn report() -> String {
-    let t = discover();
-    let p = plan(&t, false, false);
+    let t = cached();
+    let p = plan(t, false, false);
     let mut s = format!(
         "logical={} groups={} kind={:?} l3_groups={} eff_classes={:?}\n",
         t.logical_count,
@@ -385,15 +401,15 @@ pub struct TopologyDetail {
     pub reason: String,
 }
 
-pub fn detail() -> TopologyDetail {
-    let t = discover();
-    let p = plan(&t, true, false);
+pub fn detail(bg_enabled: bool, avoid_core0: bool) -> TopologyDetail {
+    let t = cached();
+    let p = plan(t, bg_enabled, avoid_core0);
     TopologyDetail {
         logical_count: t.logical_count,
         groups: t.groups,
-        kind: t.kind,
-        l3_groups: t.l3_groups,
-        sets: t.sets,
+        kind: t.kind.clone(),
+        l3_groups: t.l3_groups.clone(),
+        sets: t.sets.clone(),
         auto_game_sets: p.game_sets.unwrap_or_default(),
         auto_bg_sets: p.bg_sets.unwrap_or_default(),
         reason: p.reason,
@@ -428,12 +444,19 @@ mod tests {
     }
 
     #[test]
-    fn hybrid_never_binds_game_and_bg_goes_to_e_cores() {
-        let sets = vec![set(0, 0, 0), set(1, 1, 0), set(2, 2, 0), set(3, 3, 0), set(4, 4, 1), set(5, 5, 1)];
+    fn hybrid_binds_game_to_p_cores_and_bg_to_e_cores() {
+        // Higher EfficiencyClass = P-cores (1); lower class = E-cores (0).
+        let sets = vec![set(0, 0, 1), set(1, 1, 1), set(2, 2, 1), set(3, 3, 1), set(4, 4, 0), set(5, 5, 0)];
         let t = topo(TopologyKind::TieredCores, sets, vec![], vec![0, 1]);
         let p = plan(&t, true, false);
-        assert_eq!(p.game_sets, None);
+        assert_eq!(p.game_sets, Some(vec![0, 1, 2, 3]));
         assert_eq!(p.bg_sets, Some(vec![4, 5]));
+        assert_eq!(plan(&t, false, false).game_sets, Some(vec![0, 1, 2, 3]));
+        assert_eq!(plan(&t, false, false).bg_sets, None);
+        // avoid_core0 removes both SMT siblings of physical core 0 from both sets.
+        let avoided = plan(&t, true, true);
+        assert_eq!(avoided.game_sets, Some(vec![1, 2, 3]));
+        assert_eq!(avoided.bg_sets, Some(vec![4, 5]));
     }
 
     #[test]
@@ -451,16 +474,18 @@ mod tests {
         let t = discover();
         let _ = plan(&t, true, true);
         let _ = report();
+        let _ = cached();
+        let _ = detail(true, false);
     }
 
     #[test]
     fn core_ultra_three_tiers_send_e_and_lpe_to_background() {
         let sets = vec![
-            set(0, 0, 0), set(1, 1, 0), set(2, 2, 1), set(3, 3, 1), set(4, 4, 2), set(5, 5, 2),
+            set(0, 0, 2), set(1, 1, 2), set(2, 2, 1), set(3, 3, 1), set(4, 4, 0), set(5, 5, 0),
         ];
         let t = topo(TopologyKind::TieredCores, sets, vec![], vec![0, 1, 2]);
         let p = plan(&t, true, false);
-        assert_eq!(p.game_sets, None);
+        assert_eq!(p.game_sets, Some(vec![0, 1]));
         assert_eq!(p.bg_sets, Some(vec![2, 3, 4, 5]));
     }
 

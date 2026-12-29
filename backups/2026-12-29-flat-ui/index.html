@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coreflow</title>
+<script src="i18n.js"></script>
+<link rel="stylesheet" href="apple.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="brand">
+        <svg viewBox="0 0 24 24"><polygon points="12,13 18,16 12,19 6,16" fill="#a8842c"/><polygon points="12,10 18,13 12,16 6,13" fill="#f2c94c"/><polygon points="12,7 18,10 12,13 6,10" fill="#f5d76e"/></svg>
+        <b>Coreflow</b><small>v0.1.0</small>
+      </div>
+      <nav class="nav">
+        <button class="nav-item on" data-page="dashboard" data-i="nav_dashboard">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span data-i="nav_dashboard"></span>
+        </button>
+        <button class="nav-item" data-page="bind" data-i="nav_bind">
+          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9zM9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
+          <span data-i="nav_bind"></span>
+        </button>
+        <button class="nav-item" data-page="whitelist" data-i="nav_whitelist">
+          <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 10h8M8 14h5"/></svg>
+          <span data-i="nav_whitelist"></span>
+        </button>
+        <button class="nav-item" data-page="settings" data-i="nav_settings">
+          <svg viewBox="0 0 24 24"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span data-i="nav_settings"></span>
+        </button>
+      </nav>
+      <div class="sidefoot"><div class="plan" id="plan"></div></div>
+    </aside>
+
+    <div class="main">
+      <header class="top" data-tauri-drag-region>
+        <span class="title">Coreflow</span>
+        <div class="sp" data-tauri-drag-region></div>
+        <button class="icon-btn" id="gear" data-i-aria="settings" data-i-title="settings"><svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke-width:1.8"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="icon-btn" id="min" data-i-aria="min" data-i-title="min"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+        <button class="icon-btn" id="max" data-i-aria="max" data-i-title="max"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/></svg></button>
+        <button class="icon-btn x" id="close" data-i-aria="close" data-i-title="close"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+      </header>
+
+      <div class="content">
+        <!-- Dashboard -->
+        <section class="page on" id="page-dashboard">
+          <div class="pagehead">
+            <div><h1 data-i="title_dashboard"></h1><p class="pagesub" data-i="sub_dashboard"></p></div>
+            <button class="btn-accent" id="refresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg><span data-i="refresh"></span></button>
+          </div>
+          <div class="grid">
+            <section class="card span2">
+              <div class="ch"><span data-i="status_card"></span><small id="plan2"></small></div>
+              <div class="hero">
+                <div class="ring" id="ring"><svg viewBox="0 0 62 62"><circle class="bg" cx="31" cy="31" r="26"/><circle class="fg" id="arc" cx="31" cy="31" r="26"/></svg><span id="ringTxt">—</span></div>
+                <div class="htxt"><div class="state" id="state">…</div><div class="hint" id="hint"></div></div>
+                <button class="sw" id="sw" data-i-aria="sw"></button>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="ch"><span data-i="topo_card"></span><small id="topoKind"></small></div>
+              <div class="topokind" id="topoBig">—</div>
+              <div class="statrow" id="dashTopo"></div>
+            </section>
+
+            <section class="card">
+              <div class="ch"><span data-i="power_card"></span></div>
+              <div class="statrow">
+                <span class="kchip" id="ac"></span>
+                <span class="kchip" id="dc"></span>
+                <span class="kchip" id="bk"></span>
+              </div>
+              <div class="fieldhint" id="scheme"></div>
+            </section>
+
+            <section class="card span2" id="bindSummary" style="cursor:pointer" tabindex="0" role="button">
+              <div class="ch"><span data-i="bind_card_title"></span><small style="color:var(--acc)">→</small></div>
+              <div class="statrow" id="bindChips"></div>
+              <div class="fieldhint" id="bindModeHint"></div>
+            </section>
+
+            <section class="card span2" id="policyCard">
+              <div class="ch"><span data-i="policy_compare"></span><small id="policyState"></small></div>
+              <div class="compare">
+                <div class="cmpcol"><div class="hint" data-i="policy_before"></div><div class="cmpgrid" id="beforeGrid"></div></div>
+                <div class="cmparrow">→</div>
+                <div class="cmpcol"><div class="hint" data-i="policy_after"></div><div class="cmpgrid" id="afterGrid"></div></div>
+              </div>
+              <div class="fieldhint" id="policyNote"></div>
+            </section>
+
+            <section class="card span2" id="recordCard">
+              <div class="ch">
+                <span data-i="record_title"></span>
+                <div class="record-toggles">
+                  <label class="rec-tog"><input type="checkbox" id="recFps"><span data-i="record_fps"></span></label>
+                  <label class="rec-tog"><input type="checkbox" id="recSched"><span data-i="record_sched"></span></label>
+                </div>
+              </div>
+              <div class="record-grid">
+                <div class="chart-box">
+                  <div class="chart-head"><b data-i="chart_fps"></b><small id="fpsNow">—</small></div>
+                  <canvas id="fpsChart"></canvas>
+                </div>
+                <div class="chart-box">
+                  <div class="chart-head"><b data-i="chart_sched"></b><small id="schedNow">—</small></div>
+                  <canvas id="schedChart"></canvas>
+                  <div class="chart-legend">
+                    <span><i class="cpu"></i><span data-i="legend_cpu"></span></span>
+                    <span><i class="core"></i><span data-i="legend_game_cores"></span></span>
+                  </div>
+                </div>
+              </div>
+              <div class="fieldhint" data-i="record_hint"></div>
+            </section>
+
+            <section class="card span2">
+              <div class="ch"><span data-i="monitor_card"></span><small id="avg"></small></div>
+              <div class="legend">
+                <span><i class="g"></i><span data-i="legend_game"></span></span>
+                <span><i class="b"></i><span data-i="legend_bg"></span></span>
+                <span><i class="sys"></i><span data-i="legend_sys"></span></span>
+                <span><i class="p"></i><span data-i="legend_park"></span></span>
+              </div>
+              <div class="cores" id="grid"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Core binding -->
+        <section class="page" id="page-bind">
+          <div class="pagehead">
+            <div><h1 data-i="title_bind"></h1><p class="pagesub" data-i="sub_bind"></p></div>
+            <button class="btn-accent" id="saveApply"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span data-i="save_apply"></span></button>
+          </div>
+          <div class="grid">
+            <section class="card span2" id="bindcard">
+              <div class="ch"><span data-i="bind_title"></span><small id="topoKind2"></small></div>
+              <div class="statrow" id="topoMeta"></div>
+              <div class="bindrow">
+                <div class="seg" id="mode">
+                  <button data-mode="auto"><span data-i="mode_auto"></span></button>
+                  <button data-mode="custom"><span data-i="mode_custom"></span></button>
+                </div>
+              </div>
+              <div class="selhead"><b data-i="game_cores"></b><span class="hint" id="selCount"></span></div>
+              <div class="corebtns">
+                <button class="mini" id="core0" data-i="btn_core0"></button>
+                <button class="mini" id="invert" data-i="btn_invert"></button>
+                <button class="mini" id="all" data-i="btn_all"></button>
+                <button class="mini" id="clear" data-i="btn_clear"></button>
+              </div>
+              <div class="coregrid" id="coregrid"></div>
+              <div class="modehint" id="bindHint"></div>
+            </section>
+
+            <section class="card span2">
+              <div class="ch"><span data-i="whitelist_title"></span><small id="bindWlCount"></small></div>
+              <div class="fieldhint" data-i="bind_whitelist_hint"></div>
+              <div class="corebtns"><button class="mini" id="gotoWhitelist" data-i="open_whitelist"></button></div>
+            </section>
+
+            <section class="card span2">
+              <div class="ch"><span data-i="key_title"></span><small data-i="key_sub"></small></div>
+              <div id="keyrows"></div>
+              <div class="fieldhint" data-i="key_hint"></div>
+            </section>
+
+            <section class="card span2">
+              <div class="ch"><span data-i="sched_sec"></span></div>
+              <label class="opt" data-i-title="sched_tip"><span><span data-i="sched"></span> <span class="sub" data-i="sched_sub"></span></span><input type="checkbox" id="sched"></label>
+              <label class="opt" data-i-title="avoid0_tip"><span data-i="avoid0"></span><input type="checkbox" id="avoid0"></label>
+              <div class="modehint" id="applyMsg"></div>
+              <div class="corebtns">
+                <button class="mini" id="resched" data-i="resched"></button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Whitelist -->
+        <section class="page" id="page-whitelist">
+          <div class="pagehead">
+            <div><h1 data-i="title_whitelist"></h1><p class="pagesub" data-i="sub_whitelist"></p></div>
+            <button class="btn-accent" id="scanGames"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg><span data-i="scan_games"></span></button>
+          </div>
+          <div class="modehint" id="wlMsg"></div>
+          <div style="display:flex;gap:10px;align-items:center;margin:0 0 14px">
+            <div style="position:relative;flex:1;min-width:0;display:flex;align-items:center">
+              <svg class="wlsearch-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+              <input type="text" id="wlSearch" data-i-ph="wl_search_ph" spellcheck="false" autocomplete="off" style="width:100%;padding-left:42px">
+            </div>
+            <small class="hint" id="wlSearchInfo"></small>
+          </div>
+          <div class="grid">
+            <section class="card span2">
+              <div class="ch"><span data-i="whitelist_title"></span><small id="scanStatus"></small></div>
+              <div class="corebtns">
+                <button class="mini" id="pickGameExe" data-i="pick_game_exe"></button>
+                <button class="mini" id="addAllGames" data-i="add_all_games"></button>
+                <button class="mini" id="removeAllGames" data-i="remove_all_games"></button>
+              </div>
+              <div class="opt col" style="border-top:1px solid var(--line-soft);margin-top:2px">
+                <div style="display:flex;gap:8px;align-items:center">
+                  <input type="text" id="gameInput" data-i-ph="procs_ph" spellcheck="false" style="flex:1">
+                  <button class="mini" id="addGameManual" data-i="add"></button>
+                </div>
+                <div class="fieldhint" data-i="manual_game_hint"></div>
+              </div>
+              <div class="gamelist" id="gameList"></div>
+              <div class="fieldhint" data-i="scan_hint"></div>
+            </section>
+            <section class="card span2">
+              <div class="ch"><span data-i="isolate_title"></span><small id="bgCount"></small></div>
+              <div class="corebtns">
+                <button class="mini" id="scanBg" data-i="scan_background"></button>
+                <button class="mini" id="pickBgExe" data-i="pick_bg_exe"></button>
+              </div>
+              <div class="opt col" style="border-top:1px solid var(--line-soft);margin-top:2px">
+                <div style="display:flex;gap:8px;align-items:center">
+                  <input type="text" id="bgInput" data-i-ph="procs_ph" spellcheck="false" style="flex:1">
+                  <button class="mini" id="addBgManual" data-i="add"></button>
+                </div>
+                <div class="fieldhint" data-i="isolate_hint"></div>
+              </div>
+              <div class="gamelist" id="bgGameList"></div>
+              <div class="fieldhint" data-i="bg_scan_hint"></div>
+              <div class="wlchips" id="bgList"></div>
+            </section>
+            <section class="card span2">
+              <div class="ch"><span data-i="current_whitelist"></span><small id="wlCount"></small></div>
+              <div class="wllist" id="wlList"></div>
+              <div class="fieldhint" data-i="whitelist_hint"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Settings -->
+        <section class="page" id="page-settings">
+          <div class="pagehead"><div><h1 data-i="title_settings"></h1><p class="pagesub" data-i="sub_settings"></p></div></div>
+          <div class="grid">
+            <section class="card">
+              <label class="opt" data-i-title="guard_tip"><span><span data-i="guard"></span> <span class="sub" data-i="guard_sub"></span></span><input type="checkbox" id="guard"></label>
+              <label class="opt" data-i-title="auto_tip"><span data-i="auto"></span><input type="checkbox" id="auto"></label>
+              <label class="opt" data-i-title="bg_tip"><span><span data-i="bg"></span> <span class="sub" data-i="bg_sub"></span></span><input type="checkbox" id="bg"></label>
+            </section>
+            <section class="card">
+              <div class="opt"><span data-i="lang"></span><select id="lang"></select></div>
+              <div class="opt"><span data-i="theme"></span><div class="seg" id="theme"><button data-v="auto"></button><button data-v="dark"></button><button data-v="light"></button></div></div>
+            </section>
+            <section class="card span2 about">
+              <div class="ch" style="margin-bottom:2px"><span data-i="about_title"></span></div>
+              <div><b data-i="about_desc"></b></div>
+            </section>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="err" id="err" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="index.js"></script>
+</body>
+</html>

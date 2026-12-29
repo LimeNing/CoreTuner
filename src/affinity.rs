@@ -117,7 +117,7 @@ fn sorted(mut v: Vec<u32>) -> Vec<u32> {
     v
 }
 
-fn thread_ids(pid: u32) -> Vec<u32> {
+pub fn thread_ids(pid: u32) -> Vec<u32> {
     unsafe {
         let snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
         if snap.is_null() {
@@ -140,7 +140,10 @@ fn thread_ids(pid: u32) -> Vec<u32> {
     }
 }
 
-pub fn apply(pid: u32, target: &[u32]) {
+/// Bind a process to `target`, leaving the threads in `skip` untouched (used
+/// for key threads that get their own per-core binding). Their original state
+/// is still snapshotted on the first apply so restore stays faithful.
+pub fn apply_excluding(pid: u32, target: &[u32], skip: &[u32]) {
     let target = sorted(target.to_vec());
     if target.is_empty() {
         return;
@@ -151,6 +154,7 @@ pub fn apply(pid: u32, target: &[u32]) {
             return;
         }
         let mut map = saved_map();
+        let first = !map.contains_key(&pid);
         let entry = map.entry(pid).or_insert_with(|| Saved {
             default_sets: get_sets(GetProcessDefaultCpuSets, hp),
             threads: HashMap::new(),
@@ -158,6 +162,10 @@ pub fn apply(pid: u32, target: &[u32]) {
 
         // Existing threads first: SetProcessDefaultCpuSets does not migrate them.
         for tid in thread_ids(pid) {
+            let skipped = skip.contains(&tid);
+            if skipped && !first {
+                continue;
+            }
             let ht = OpenThread(
                 THREAD_SET_LIMITED_INFORMATION | THREAD_QUERY_LIMITED_INFORMATION,
                 0,
@@ -167,14 +175,15 @@ pub fn apply(pid: u32, target: &[u32]) {
                 continue;
             }
             let cur = get_sets(GetThreadSelectedCpuSets, ht);
-            if cur.as_deref() == Some(target.as_slice()) {
+            // Snapshot only threads that existed before our first apply. Threads
+            // created later inherit the modified process default and are cleared
+            // on restore instead of being saved as "original".
+            if first && !entry.threads.contains_key(&tid) {
+                entry.threads.insert(tid, cur.clone());
+            }
+            if skipped || cur.as_deref() == Some(target.as_slice()) {
                 let _ = CloseHandle(ht);
                 continue;
-            }
-            // Only record the original state of threads that existed before our first apply.
-            // Threads created later inherit the modified process default and are cleared on restore.
-            if !entry.threads.contains_key(&tid) {
-                entry.threads.insert(tid, cur);
             }
             let _ = SetThreadSelectedCpuSets(ht, target.as_ptr(), target.len() as u32);
             let _ = CloseHandle(ht);
@@ -261,7 +270,7 @@ pub fn thread_cpu_times(pid: u32) -> Vec<(u32, u64)> {
             let _ = CloseHandle(ht);
         }
     }
-    out.sort_by(|a, b| b.1.cmp(&a.1));
+    out.sort_by_key(|x| std::cmp::Reverse(x.1));
     out
 }
 
@@ -271,10 +280,6 @@ pub fn pick_key_threads(pid: u32, count: usize) -> Vec<u32> {
         return Vec::new();
     }
     thread_cpu_times(pid).into_iter().take(count).map(|(t, _)| t).collect()
-}
-
-pub fn thread_exists(pid: u32, tid: u32) -> bool {
-    thread_ids(pid).iter().any(|t| *t == tid)
 }
 
 /// Bind individual threads (tid -> CPU Set Ids) and remember their original sets.
@@ -289,15 +294,32 @@ pub fn apply_key_threads(pid: u32, targets: &[(u32, Vec<u32>)]) -> usize {
             return 0;
         }
         let mut map = saved_map();
+        let first = !map.contains_key(&pid);
         let entry = map.entry(pid).or_insert_with(|| Saved {
             default_sets: get_sets(GetProcessDefaultCpuSets, hp),
             threads: HashMap::new(),
         });
+        if first {
+            // Key-thread binding can be the first operation touching this process:
+            // snapshot every existing thread now so restore can undo it faithfully.
+            for tid in thread_ids(pid) {
+                if entry.threads.contains_key(&tid) {
+                    continue;
+                }
+                let ht = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, 0, tid);
+                if ht.is_null() {
+                    continue;
+                }
+                entry.threads.insert(tid, get_sets(GetThreadSelectedCpuSets, ht));
+                let _ = CloseHandle(ht);
+            }
+        }
         let mut applied = 0;
         for (tid, set) in targets {
             if set.is_empty() {
                 continue;
             }
+            let target = sorted(set.clone());
             let ht = OpenThread(
                 THREAD_SET_LIMITED_INFORMATION | THREAD_QUERY_LIMITED_INFORMATION,
                 0,
@@ -307,10 +329,11 @@ pub fn apply_key_threads(pid: u32, targets: &[(u32, Vec<u32>)]) -> usize {
                 continue;
             }
             let cur = get_sets(GetThreadSelectedCpuSets, ht);
-            if !entry.threads.contains_key(tid) {
-                entry.threads.insert(*tid, cur);
+            if cur.as_deref() == Some(target.as_slice()) {
+                let _ = CloseHandle(ht);
+                continue;
             }
-            if SetThreadSelectedCpuSets(ht, set.as_ptr(), set.len() as u32) != 0 {
+            if SetThreadSelectedCpuSets(ht, target.as_ptr(), target.len() as u32) != 0 {
                 applied += 1;
             }
             let _ = CloseHandle(ht);

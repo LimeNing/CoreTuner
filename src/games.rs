@@ -4,8 +4,9 @@ use serde::Serialize;
 use std::collections::HashSet;
 use std::ffi::c_void;
 use std::mem::size_of;
+use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use windows::core::{w, BOOL, PWSTR};
+use windows::core::{w, Interface, BOOL, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM};
 use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -14,6 +15,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible,
 };
 use windows::Win32::System::Registry::{RegGetValueW, HKEY, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile, CLSCTX_INPROC_SERVER,
+    COINIT_APARTMENTTHREADED, STGM_READ,
+};
+use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct GameCandidate {
@@ -26,14 +32,49 @@ pub struct GameCandidate {
 
 /// Scan installed games from Steam libraries, Epic manifests and a few common folders.
 pub fn scan() -> Vec<GameCandidate> {
+    // The three sources read independent directories. Run them side by side so a slow
+    // library cannot stall the others; each keeps its own dedupe set and results are
+    // merged in source-priority order afterwards.
+    let (steam, epic, common) = std::thread::scope(|s| {
+        let steam = s.spawn(|| {
+            let mut out = Vec::new();
+            let mut seen = HashSet::new();
+            scan_steam(&mut out, &mut seen);
+            out
+        });
+        let epic = s.spawn(|| {
+            let mut out = Vec::new();
+            let mut seen = HashSet::new();
+            scan_epic(&mut out, &mut seen);
+            out
+        });
+        let common = s.spawn(|| {
+            let mut out = Vec::new();
+            let mut seen = HashSet::new();
+            scan_common_roots(&mut out, &mut seen);
+            out
+        });
+        (
+            steam.join().unwrap_or_default(),
+            epic.join().unwrap_or_default(),
+            common.join().unwrap_or_default(),
+        )
+    });
+    merge_candidates([steam, epic, common])
+}
+
+/// Merge scan lists in priority order, deduplicate by exe, sort by name and cap the result.
+fn merge_candidates(lists: impl IntoIterator<Item = Vec<GameCandidate>>) -> Vec<GameCandidate> {
     let mut out: Vec<GameCandidate> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
-
-    scan_steam(&mut out, &mut seen);
-    scan_epic(&mut out, &mut seen);
-    scan_common_roots(&mut out, &mut seen);
-
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    for list in lists {
+        for g in list {
+            if seen.insert(g.exe.clone()) {
+                out.push(g);
+            }
+        }
+    }
+    out.sort_by_key(|a| a.name.to_lowercase());
     out.truncate(200);
     out
 }
@@ -108,6 +149,10 @@ fn steam_library_paths(root: &Path) -> Vec<PathBuf> {
             let is_numeric_key = !t[0].is_empty() && t[0].chars().all(|c| c.is_ascii_digit());
             if (is_path_key || is_numeric_key) && (t[1].contains(':') || t[1].starts_with('/')) {
                 let p = PathBuf::from(&t[1]);
+                // Network libraries are skipped: an offline share would stall the scan.
+                if p.to_string_lossy().starts_with(r"\\") {
+                    continue;
+                }
                 if !libs.iter().any(|x| x == &p) {
                     libs.push(p);
                 }
@@ -140,7 +185,7 @@ fn scan_steam(out: &mut Vec<GameCandidate>, seen: &mut HashSet<String>) {
             if !steamapps.is_dir() {
                 continue;
             }
-            let mut covered: Vec<String> = Vec::new();
+            let mut covered: HashSet<String> = HashSet::new();
             if let Ok(rd) = std::fs::read_dir(&steamapps) {
                 for e in rd.flatten() {
                     let fname = e.file_name().to_string_lossy().to_string();
@@ -168,7 +213,7 @@ fn scan_steam(out: &mut Vec<GameCandidate>, seen: &mut HashSet<String>) {
                     if !dir.is_dir() {
                         continue;
                     }
-                    covered.push(installdir.to_lowercase());
+                    covered.insert(installdir.to_lowercase());
                     if let Some((exe, path, size)) = find_best_exe(&dir) {
                         push_game(out, seen, gname, exe, path, "steam", size);
                     }
@@ -182,7 +227,7 @@ fn scan_steam(out: &mut Vec<GameCandidate>, seen: &mut HashSet<String>) {
                         continue;
                     }
                     let dname = e.file_name().to_string_lossy().to_string();
-                    if covered.iter().any(|c| c == &dname.to_lowercase()) {
+                    if covered.contains(&dname.to_lowercase()) {
                         continue;
                     }
                     if let Some((exe, path, size)) = find_best_exe(&e.path()) {
@@ -215,6 +260,9 @@ fn scan_epic(out: &mut Vec<GameCandidate>, seen: &mut HashSet<String>) {
             let install = v.get("InstallLocation").and_then(|x| x.as_str()).unwrap_or("").to_string();
             let launch = v.get("LaunchExecutable").and_then(|x| x.as_str()).unwrap_or("").to_string();
             if install.is_empty() {
+                continue;
+            }
+            if install.starts_with(r"\\") {
                 continue;
             }
             let dir_path = PathBuf::from(&install);
@@ -291,11 +339,11 @@ fn skip_dir(n: &str) -> bool {
 }
 
 fn skip_exe(n: &str) -> bool {
-    const KEYS: [&str; 26] = [
+    const KEYS: [&str; 30] = [
         "unins", "crashhandler", "crashreport", "crashreporter", "vcredist", "redist", "dxsetup", "setup",
         "installer", "eac_", "easyanticheat", "battleye", "minidump", "stackwalk", "modmanager",
         "modding", "tweaks", "vconsole", "obs64", "obs32", "obs-", "unitycrashhandler", "cef", "helper",
-        "diagnostic", "offsets",
+        "diagnostic", "offsets", "desktop-win", "win10-win11", "whql", "geforce",
     ];
     KEYS.iter().any(|k| n.contains(k))
 }
@@ -316,14 +364,18 @@ fn walk_exe(dir: &Path, depth: u32, best: &mut Option<(PathBuf, u64)>) {
     }
     let Ok(rd) = std::fs::read_dir(dir) else { return };
     for e in rd.flatten() {
-        let p = e.path();
         let lname = e.file_name().to_string_lossy().to_lowercase();
-        if p.is_dir() {
-            if skip_dir(&lname) {
+        let Ok(ft) = e.file_type() else { continue };
+        // Never follow symlinks/junctions (cycles or escapes) or hidden folders.
+        if ft.is_symlink() {
+            continue;
+        }
+        if ft.is_dir() {
+            if lname.starts_with('.') || skip_dir(&lname) {
                 continue;
             }
-            walk_exe(&p, depth + 1, best);
-        } else if lname.ends_with(".exe") {
+            walk_exe(&e.path(), depth + 1, best);
+        } else if ft.is_file() && lname.ends_with(".exe") {
             if skip_exe(&lname) {
                 continue;
             }
@@ -332,7 +384,7 @@ fn walk_exe(dir: &Path, depth: u32, best: &mut Option<(PathBuf, u64)>) {
                 continue;
             }
             if best.as_ref().map(|(_, s)| size > *s).unwrap_or(true) {
-                *best = Some((p, size));
+                *best = Some((e.path(), size));
             }
         }
     }
@@ -430,13 +482,13 @@ pub fn cli_report() -> String {
     s
 }
 
-const BG_SYSTEM: [&str; 44] = [
+const BG_SYSTEM: [&str; 45] = [
     "system", "registry", "memcompression", "smss.exe", "csrss.exe", "wininit.exe", "services.exe",
     "lsass.exe", "winlogon.exe", "svchost.exe", "dwm.exe", "conhost.exe", "fontdrvhost.exe",
     "spoolsv.exe", "taskhostw.exe", "runtimebroker.exe", "searchhost.exe", "startmenuexperiencehost.exe",
     "shellexperiencehost.exe", "applicationframehost.exe", "textinputhost.exe", "ctfmon.exe",
     "explorer.exe", "msedgewebview2.exe", "dllhost.exe", "sihost.exe", "smartscreen.exe",
-    "securityhealthsystray.exe", "securityhealthservice.exe", "taskmgr.exe", "coreflow.exe",
+    "securityhealthsystray.exe", "securityhealthservice.exe", "taskmgr.exe", "coretuner.exe", "coreflow.exe",
     "wmiprvse.exe", "wudfhost.exe", "searchindexer.exe", "searchui.exe", "searchapp.exe",
     "lockapp.exe", "backgroundtaskhost.exe", "systemsettings.exe", "compattelrunner.exe",
     "useroauthprompt.exe", "sppsvc.exe", "mssense.exe", "msmpeng.exe",
@@ -496,4 +548,215 @@ pub fn cli_bg_report() -> String {
         s.push_str(&format!("[running] {}\n", g.exe));
     }
     s
+}
+
+// ---- Local application index (fuzzy / pinyin search) ----
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LocalApp {
+    pub name: String,
+    pub exe: String,
+    pub path: String,
+    pub source: String,
+    /// Lowercase, separator-free full pinyin of the display name.
+    pub pinyin: String,
+    /// First letters of each pinyin syllable.
+    pub initials: String,
+}
+
+struct ComGuard(bool);
+
+impl ComGuard {
+    fn new() -> Self {
+        let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        Self(hr.0 >= 0)
+    }
+}
+
+impl Drop for ComGuard {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe { CoUninitialize(); }
+        }
+    }
+}
+
+fn pinyin_of(name: &str) -> (String, String) {
+    use pinyin::ToPinyin;
+    let mut full = String::new();
+    let mut initials = String::new();
+    for (ch, py) in name.chars().zip(name.to_pinyin()) {
+        if let Some(py) = py {
+            full.push_str(py.plain());
+            initials.push_str(py.first_letter());
+        } else if ch.is_ascii_alphanumeric() {
+            let c = ch.to_ascii_lowercase();
+            full.push(c);
+            initials.push(c);
+        }
+    }
+    (full, initials)
+}
+
+fn resolve_lnk(path: &Path) -> Option<PathBuf> {
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let file: IPersistFile = link.cast().ok()?;
+        file.Load(PCWSTR(wide.as_ptr()), STGM_READ).ok()?;
+        let mut buf = [0u16; 1024];
+        link.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
+        let len = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
+        if len == 0 {
+            return None;
+        }
+        let s = String::from_utf16_lossy(&buf[..len]);
+        if s.trim().is_empty() { None } else { Some(PathBuf::from(s)) }
+    }
+}
+
+fn push_local(out: &mut Vec<LocalApp>, seen: &mut HashSet<String>, name: String, path: PathBuf, source: &str) {
+    let Some(file_name) = path.file_name() else { return };
+    let exe = file_name.to_string_lossy().to_lowercase();
+    if !exe.ends_with(".exe") || skip_exe(&exe) || BG_SYSTEM.contains(&exe.as_str()) {
+        return;
+    }
+    if !path.is_file() || !seen.insert(exe.clone()) {
+        return;
+    }
+    let name = if name.trim().is_empty() { exe.clone() } else { name.trim().to_string() };
+    let (pinyin, initials) = pinyin_of(&name);
+    out.push(LocalApp {
+        name,
+        exe,
+        path: path.to_string_lossy().to_string(),
+        source: source.to_string(),
+        pinyin,
+        initials,
+    });
+}
+
+fn walk_local_files(dir: &Path, depth: u32, links: &mut Vec<PathBuf>, loose: &mut Vec<PathBuf>) {
+    if depth > 4 {
+        return;
+    }
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let Ok(ft) = e.file_type() else { continue };
+        if ft.is_symlink() {
+            continue;
+        }
+        let name = e.file_name().to_string_lossy().to_string();
+        if ft.is_dir() {
+            if name.starts_with('.') || skip_dir(&name.to_lowercase()) {
+                continue;
+            }
+            walk_local_files(&e.path(), depth + 1, links, loose);
+        } else if ft.is_file() {
+            let lower = name.to_lowercase();
+            if lower.ends_with(".lnk") {
+                links.push(e.path());
+            } else if lower.ends_with(".exe") && depth <= 2 {
+                loose.push(e.path());
+            }
+        }
+    }
+}
+
+/// Scan local programs (Start Menu / Desktop shortcuts, loose desktop exes and
+/// per-user Programs). Read-only; returned to the UI for fuzzy search.
+pub fn scan_local_apps() -> Vec<LocalApp> {
+    let _com = ComGuard::new();
+    let mut out: Vec<LocalApp> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut roots: Vec<PathBuf> = Vec::new();
+    if let Ok(p) = std::env::var("APPDATA") {
+        roots.push(PathBuf::from(p).join("Microsoft").join("Windows").join("Start Menu").join("Programs"));
+    }
+    if let Ok(p) = std::env::var("ProgramData") {
+        roots.push(PathBuf::from(p).join("Microsoft").join("Windows").join("Start Menu").join("Programs"));
+    }
+    if let Ok(p) = std::env::var("USERPROFILE") {
+        roots.push(PathBuf::from(&p).join("Desktop"));
+    }
+    if let Ok(p) = std::env::var("PUBLIC") {
+        roots.push(PathBuf::from(&p).join("Desktop"));
+    }
+    let mut links = Vec::new();
+    let mut loose = Vec::new();
+    for root in &roots {
+        if root.is_dir() {
+            walk_local_files(root, 0, &mut links, &mut loose);
+        }
+    }
+    for lnk in links {
+        let Some(target) = resolve_lnk(&lnk) else { continue };
+        let name = lnk.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        push_local(&mut out, &mut seen, name, target, "local");
+    }
+    for exe in loose {
+        let name = exe.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        push_local(&mut out, &mut seen, name, exe, "local");
+    }
+    if let Ok(p) = std::env::var("LOCALAPPDATA") {
+        let programs = PathBuf::from(p).join("Programs");
+        if let Ok(rd) = std::fs::read_dir(&programs) {
+            for e in rd.flatten() {
+                if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if let Some((_, path, _)) = find_best_exe(&e.path()) {
+                        push_local(&mut out, &mut seen, name, path, "local");
+                    }
+                }
+            }
+        }
+    }
+    out.sort_by_key(|a| a.name.to_lowercase());
+    out.truncate(600);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pinyin_index_handles_chinese_names() {
+        let (full, initials) = pinyin_of("完美世界竞技平台");
+        assert!(full.starts_with("wanmeishijie"), "full={full}");
+        assert!(initials.starts_with("wmsj"), "initials={initials}");
+        assert!(pinyin_of("DeepSeek Harness").0.contains("deepseek"));
+    }
+
+    fn cand(name: &str, exe: &str, source: &str) -> GameCandidate {
+        GameCandidate {
+            name: name.to_string(),
+            exe: exe.to_string(),
+            path: format!("C:\\Games\\{name}"),
+            source: source.to_string(),
+            size: 1,
+        }
+    }
+
+    #[test]
+    fn merge_keeps_source_priority_dedupes_and_sorts() {
+        let steam = vec![cand("Zeta", "zeta.exe", "steam")];
+        let epic = vec![
+            cand("Alpha", "alpha.exe", "epic"),
+            cand("Zeta (Epic)", "zeta.exe", "epic"),
+        ];
+        let folder = vec![cand("Beta", "beta.exe", "folder")];
+        let merged = merge_candidates([steam, epic, folder]);
+        let names: Vec<&str> = merged.iter().map(|g| g.name.as_str()).collect();
+        assert_eq!(names, vec!["Alpha", "Beta", "Zeta"]);
+        assert_eq!(merged.iter().find(|g| g.exe == "zeta.exe").unwrap().source, "steam");
+    }
+
+    #[test]
+    fn merge_caps_at_two_hundred() {
+        let many: Vec<GameCandidate> = (0..250)
+            .map(|i| cand(&format!("Game {i:03}"), &format!("game{i}.exe"), "folder"))
+            .collect();
+        assert_eq!(merge_candidates([many]).len(), 200);
+    }
 }

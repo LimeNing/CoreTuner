@@ -5,10 +5,12 @@ mod power;
 mod affinity;
 mod topology;
 mod games;
+mod store;
+mod record;
 
 use windows::core::{w, PCWSTR};
-use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, GetLastError};
-use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, HANDLE, WAIT_OBJECT_0};
+use windows::Win32::System::Threading::{CreateEventW, CreateMutexW, OpenEventW, SetEvent, WaitForSingleObject, EVENT_MODIFY_STATE, INFINITE};
 use windows::Win32::System::Registry::*;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -55,18 +57,28 @@ fn apply_now() {
 }
 
 #[tauri::command]
+fn launch_game(exe: String, path: Option<String>) -> Result<(), String> {
+    guard::launch_game(&exe, path.as_deref())
+}
+
+#[tauri::command]
 async fn scan_games() -> Vec<games::GameCandidate> {
-    games::scan()
+    tauri::async_runtime::spawn_blocking(games::scan).await.unwrap_or_default()
+}
+
+#[tauri::command]
+async fn scan_local_apps() -> Vec<games::LocalApp> {
+    tauri::async_runtime::spawn_blocking(games::scan_local_apps).await.unwrap_or_default()
 }
 
 #[tauri::command]
 async fn scan_background() -> Vec<games::GameCandidate> {
-    games::scan_background()
+    tauri::async_runtime::spawn_blocking(games::scan_background).await.unwrap_or_default()
 }
 
 #[tauri::command]
 async fn pick_game_exe() -> Option<String> {
-    games::pick_exe()
+    tauri::async_runtime::spawn_blocking(games::pick_exe).await.ok().flatten()
 }
 
 #[tauri::command]
@@ -74,8 +86,13 @@ fn policy_state() -> guard::PolicyState {
     guard::policy_state()
 }
 
+#[tauri::command]
+fn record_history() -> Vec<record::Sample> {
+    record::history()
+}
+
 const RUN_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
-const RUN_VAL: PCWSTR = w!("Coreflow");
+const RUN_VAL: PCWSTR = w!("CoreTuner");
 
 #[tauri::command]
 fn get_autostart() -> bool {
@@ -96,22 +113,40 @@ fn set_autostart(on: bool) -> Result<bool, String> {
     if r == ERROR_SUCCESS || (!on && r == ERROR_FILE_NOT_FOUND) { Ok(on) } else { Err(format!("Windows error {}", r.0)) }
 }
 
+/// One-time migration of the pre-1.0.1 `Coreflow` autostart value: move it to the
+/// new CoreTuner value pointing at this executable, so upgrading neither loses
+/// autostart nor keeps launching the old binary.
+fn migrate_legacy_autostart() {
+    const OLD_VAL: PCWSTR = w!("Coreflow");
+    unsafe {
+        let mut size = 0u32;
+        let r = RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, OLD_VAL, RRF_RT_REG_SZ, None, None, Some(&mut size as *mut u32));
+        if r != ERROR_SUCCESS || size == 0 {
+            return;
+        }
+        let Ok(exe) = std::env::current_exe() else { return; };
+        let cmd: Vec<u16> = format!("\"{}\" --tray", exe.display()).encode_utf16().chain([0]).collect();
+        let _ = RegSetKeyValueW(HKEY_CURRENT_USER, RUN_KEY, RUN_VAL, REG_SZ.0, Some(cmd.as_ptr() as _), (cmd.len() * 2) as u32);
+        let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, OLD_VAL);
+    }
+}
+
 #[tauri::command]
 fn cores() -> Result<Vec<cpu::Core>, String> {
     cpu::cores()
 }
 
 /// The window is created on demand and destroyed on close, so the webview costs no RAM while in the tray.
-fn show(app: &AppHandle) {
+fn show(app: &AppHandle) -> bool {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.set_focus();
-        return;
+        return true;
     }
     let data_dir = webview_data_dir();
     boot_log(&format!("webview data dir={}", data_dir.display()));
     let r = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("Coreflow")
+        .title("CoreTuner")
         .inner_size(1000.0, 680.0)
         .min_inner_size(860.0, 560.0)
         .resizable(true)
@@ -121,8 +156,14 @@ fn show(app: &AppHandle) {
         .center()
         .build();
     match r {
-        Ok(_) => boot_log("main window built"),
-        Err(e) => boot_log(&format!("main window build error: {e:?}")),
+        Ok(_) => {
+            boot_log("main window built");
+            true
+        }
+        Err(e) => {
+            boot_log(&format!("main window build error: {e:?}"));
+            false
+        }
     }
 }
 
@@ -133,27 +174,29 @@ fn webview_data_dir() -> std::path::PathBuf {
     let mut bases: Vec<std::path::PathBuf> = Vec::new();
     if let Ok(p) = std::env::var("LOCALAPPDATA") {
         if !p.is_empty() {
-            bases.push(std::path::PathBuf::from(p).join("Coreflow").join("WebView2"));
+            bases.push(std::path::PathBuf::from(p).join("CoreTuner").join("WebView2"));
         }
     }
     if let Ok(p) = std::env::var("APPDATA") {
         if !p.is_empty() {
-            bases.push(std::path::PathBuf::from(p).join("Coreflow").join("WebView2"));
+            bases.push(std::path::PathBuf::from(p).join("CoreTuner").join("WebView2"));
         }
     }
-    bases.push(std::env::temp_dir().join("Coreflow-WebView2"));
+    bases.push(std::env::temp_dir().join("CoreTuner-WebView2"));
     for p in &bases {
         if std::fs::create_dir_all(p).is_ok() {
             return p.clone();
         }
     }
-    bases.into_iter().next().unwrap_or_else(|| std::env::temp_dir().join("Coreflow-WebView2"))
+    bases.into_iter().next().unwrap_or_else(|| std::env::temp_dir().join("CoreTuner-WebView2"))
 }
 
 /// Diagnostics for startup failures: append-only log under %APPDATA%\unpark-cpu\startup.log
+const BOOT_LOG_MAX: u64 = 256 * 1024;
+
 fn boot_log(msg: &str) {
     use std::io::Write;
-    let path = match std::env::var("COREFLOW_BOOT_LOG") {
+    let path = match std::env::var("CORETUNER_BOOT_LOG") {
         Ok(p) if !p.is_empty() => std::path::PathBuf::from(p),
         _ => std::path::PathBuf::from(std::env::var("APPDATA").unwrap_or_default())
             .join("unpark-cpu")
@@ -161,6 +204,13 @@ fn boot_log(msg: &str) {
     };
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
+    }
+    // Keep the local diagnostics log bounded: it contains local paths/arguments and
+    // is only meant for startup troubleshooting.
+    if let Ok(m) = std::fs::metadata(&path) {
+        if m.len() >= BOOT_LOG_MAX {
+            let _ = std::fs::write(&path, b"");
+        }
     }
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
         let _ = writeln!(f, "{msg}");
@@ -254,7 +304,7 @@ async fn open_main(app: AppHandle) {
 
 #[tauri::command]
 fn tray_toggle(app: AppHandle) -> Result<(), String> {
-    let s = guard::set_manual(!power::status()?.unparked)?;
+    let s = guard::set_manual(!power::unparked_now()?)?;
     let _ = app.emit("status", s);
     close_menu(&app);
     Ok(())
@@ -265,7 +315,7 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
-/// `coreflow --on|--off|--status|--report|--scan` runs without opening the window.
+/// `coretuner --on|--off|--status|--report|--scan` runs without opening the window.
 fn cli() -> Option<i32> {
     use std::io::Write;
     let arg = std::env::args().nth(1)?;
@@ -311,14 +361,72 @@ fn cli() -> Option<i32> {
     Some(r.is_err() as i32)
 }
 
-/// Returns true when another Coreflow GUI instance already holds the per-session mutex.
+/// Returns true when another CoreTuner (or legacy Coreflow) GUI instance already
+/// holds its per-session mutex.
 fn already_running() -> bool {
     unsafe {
-        match CreateMutexW(None, false, w!("Local\\CoreflowSingleInstance")) {
+        match CreateMutexW(None, false, w!("Local\\CoreTunerSingleInstance")) {
             // Keep the handle open for the process lifetime; the OS releases it on exit.
-            Ok(_h) => GetLastError() == ERROR_ALREADY_EXISTS,
+            Ok(_h) => {
+                if GetLastError() == ERROR_ALREADY_EXISTS {
+                    return true;
+                }
+            }
+            Err(_) => return false,
+        }
+        // Upgrade bridge: v0.1.x Coreflow used a different mutex. If it is still
+        // running, wake its window and do not start a second guardian. If it is
+        // not running, hold the legacy mutex for this process lifetime so a later
+        // old-binary launch exits before touching the shared config/power state.
+        if let Ok(old) = CreateMutexW(None, false, w!("Local\\CoreflowSingleInstance")) {
+            if GetLastError() == ERROR_ALREADY_EXISTS {
+                if let Ok(ev) = OpenEventW(EVENT_MODIFY_STATE, false, w!("Local\\CoreflowShowMain")) {
+                    let _ = SetEvent(ev);
+                    let _ = CloseHandle(ev);
+                }
+                let _ = CloseHandle(old);
+                return true;
+            }
+            // Intentionally keep `old` open; the OS releases it on exit.
+        }
+        false
+    }
+}
+
+const SHOW_EVENT: PCWSTR = w!("Local\\CoreTunerShowMain");
+
+/// A later launch signals this event so the running instance shows its main
+/// window again (for example after the window was closed to the tray).
+fn signal_show_main() -> bool {
+    unsafe {
+        match OpenEventW(EVENT_MODIFY_STATE, false, SHOW_EVENT) {
+            Ok(h) => {
+                let ok = SetEvent(h).is_ok();
+                let _ = CloseHandle(h);
+                ok
+            }
             Err(_) => false,
         }
+    }
+}
+
+fn spawn_show_listener(app: AppHandle) {
+    unsafe {
+        let Ok(event) = CreateEventW(None, false, false, SHOW_EVENT) else {
+            boot_log("show event create error");
+            return;
+        };
+        let raw = event.0 as usize;
+        std::thread::spawn(move || {
+            let event = HANDLE(raw as *mut std::ffi::c_void);
+            loop {
+                if WaitForSingleObject(event, INFINITE) != WAIT_OBJECT_0 {
+                    break;
+                }
+                let ok = show(&app);
+                boot_log(&format!("show event handled ok={ok}"));
+            }
+        });
     }
 }
 
@@ -328,16 +436,21 @@ fn main() {
     }
     // Single instance: a second GUI launch exits instead of spawning another window/tray icon.
     if already_running() {
-        boot_log("another instance is running; exiting");
+        if signal_show_main() {
+            boot_log("another instance is running; main window signaled");
+        } else {
+            boot_log("another instance is running; exiting");
+        }
         std::process::exit(0);
     }
     boot_log(&format!("main start args={:?}", std::env::args().collect::<Vec<_>>()));
     let built = tauri::Builder::default()
         .setup(|app| {
             boot_log("setup enter");
+            migrate_legacy_autostart();
             let tray_res = TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("Coreflow")
+                .tooltip("CoreTuner")
                 // building a window on the event-loop thread deadlocks on Windows: use worker threads
                 .on_tray_icon_event(|t, e| match e {
                     TrayIconEvent::Enter { .. } | TrayIconEvent::Move { .. } => {
@@ -364,11 +477,17 @@ fn main() {
                 return Err(e.into());
             }
             boot_log("tray built");
+            spawn_show_listener(app.handle().clone());
             if !std::env::args().any(|a| a == "--tray") {
-                show(app.handle());
-                boot_log("show returned");
+                if show(app.handle()) {
+                    boot_log("show returned");
+                } else {
+                    boot_log("initial window failed; exiting to release single-instance lock");
+                    std::process::exit(1);
+                }
             }
             guard::spawn(app.handle().clone());
+            record::spawn();
             cpu::trim();
             Ok(())
         })
@@ -397,7 +516,7 @@ fn main() {
                 cpu::trim();
             }
         })
-        .invoke_handler(tauri::generate_handler![status, set_unpark, cores, get_config, set_config, topology_report, topology_detail, restore_scheduling, apply_now, scan_games, scan_background, pick_game_exe, policy_state, get_autostart, set_autostart, open_main, tray_toggle, quit_app])
+        .invoke_handler(tauri::generate_handler![status, set_unpark, cores, get_config, set_config, topology_report, topology_detail, restore_scheduling, apply_now, launch_game, scan_games, scan_local_apps, scan_background, pick_game_exe, policy_state, record_history, get_autostart, set_autostart, open_main, tray_toggle, quit_app])
         .build(tauri::generate_context!());
     let app = match built {
         Ok(a) => {
